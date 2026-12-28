@@ -130,12 +130,15 @@ export class Stage {
 
   /** Makes everything ready to be drawn, off the main thread where the browser can: on the screen and in the pool. */
   private async prepare(what: Object3D) {
-    const kinds = [null, this.pool.mesh.getRenderTarget()].map((target) => {
-      this.renderer.setRenderTarget(target);
+    // Three checks the current program of each material. Compiling the reflection too soon
+    // replaces that program while the screen version may still be linking.
+    await this.renderer.compileAsync(what, this.camera, this.scene);
+    this.renderer.setRenderTarget(this.pool.mesh.getRenderTarget());
+    try {
       return this.renderer.compileAsync(what, this.camera, this.scene);
-    });
-    this.renderer.setRenderTarget(null);
-    await Promise.all(kinds);
+    } finally {
+      this.renderer.setRenderTarget(null);
+    }
   }
   ready() {
     return this.prepare(this.scene);
