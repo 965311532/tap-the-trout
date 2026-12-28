@@ -10,7 +10,7 @@ export function GET(request) {
 
 /** Keeps a key for 400 days, the longest a browser allows, or forgets it when there is none. @param {Request} request */
 export async function POST(request) {
-  const { key } = await request.json().catch(() => ({}));
+  const { key } = (await request.json().catch(() => null)) ?? {};
   if (key !== null && !/^[a-z2-7]{26}$/.test(key)) return new Response(null, { status: 400 });
   return new Response(null, { status: 204, headers: { 'set-cookie': key ? cookie(key, 34_560_000) : cookie('', 0) } });
 }
