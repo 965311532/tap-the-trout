@@ -1,6 +1,6 @@
 // What tapping earns, and that nobody loses it.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { Count } from '../src/count.ts';
 import { SKINS, Wardrobe } from '../src/skins.ts';
 import { QUIET } from '../src/device.ts';
@@ -46,6 +46,8 @@ test('counting leaves the skin and the sound switch alone when a page opens', ()
   const store = memory();
   new Wardrobe(store).reach(100);
   store.setItem(QUIET, '1');
+  // It would go on reporting for ever, and the tests would never end.
+  mock.timers.enable({ apis: ['setTimeout'] });
   new Count('https://nowhere.invalid', store, () => 1e12, () => 0);
   assert.equal(new Wardrobe(store).worn, at('Koi'));
   assert.equal(store.getItem(QUIET), '1');
