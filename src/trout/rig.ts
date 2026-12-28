@@ -81,7 +81,10 @@ void pose(inout vec3 p, inout vec3 n) {
     push -= n * facing * (1.0 - r * 0.8);
     lean += vec3(off, 0.0) * facing * (1.8 - 0.8 * r) * 18.0;
   }
-  p += push;
+  // Never through to the other side: the thin end of the body swings instead of denting.
+  float give = min(1.0, 0.8 * abs(p.z) / max(length(push), 0.0001));
+  p += push * give;
+  lean *= give;
   n = normalize(n - lean + n * dot(n, lean));
   vec4 q; float slope;
   vec4 c = spineAt(rig.x, q, slope);
