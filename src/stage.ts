@@ -147,8 +147,9 @@ export class Stage {
   /** Fetches the skins. Later than the trout, which can do without. */
   dressable(): Promise<void> {
     return (this.wardrobe ??= import('./trout/dress')
-      .then(async ({ DRESS }) => {
-        const { copy, put } = this.dressed(this.worn, DRESS);
+      .then(async ({ DRESS, noise }) => {
+        const paint = { ...this.worn, uNoise: { value: noise } };
+        const { copy, put } = this.dressed(paint, DRESS);
         await this.prepare(copy);
         put();
       })
@@ -411,7 +412,7 @@ export class Stage {
     uHeat.value = motion.excite;
     uClock.value = motion.calm ? 0 : motion.time;
     if (Math.abs(this.raise - this.raised) > 0.5) {
-      this.raised += (this.raise - this.raised) * Math.min(1, dt * 9);
+      this.raised += (this.raise - this.raised) * (motion.calm ? 1 : Math.min(1, dt * 9));
       this.camera.setViewOffset(this.width, this.height, 0, this.raised, this.width, this.height);
     }
     this.pose();
