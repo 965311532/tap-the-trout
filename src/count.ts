@@ -30,6 +30,7 @@ type Load = { key: string; news: News; copied: number; taps: Tap[]; began: numbe
 export type Say = 'follow' | 'rest' | 'full';
 export type NameError = 'taken' | 'length' | 'letters' | 'word' | 'later' | 'offline';
 
+/** Empty: whoever it was has been forgotten. Missing: the browser may have thrown it away, and the cookie still know. */
 const KEY = 'trout';
 const LOAD = 'trout-';
 const COPY = '/api/me';
@@ -43,7 +44,6 @@ const DAY = 86_400_000;
 const random = (length: number) => Array.from(crypto.getRandomValues(new Uint8Array(length)), (n) => 'abcdefghijklmnopqrstuvwxyz234567'[n & 31]).join('');
 /** Before the server has said anything. (The first answer is to come soon.) */
 const nothing: News = { at: 0, count: 0, done: {}, rank: null, name: null, ahead: null, every: 2500 };
-const later = (a: News, b: News) => (b.at > a.at ? b : a);
 
 export class Count {
   /** What the server last said of us. */
@@ -85,8 +85,7 @@ export class Count {
     private readonly since: () => number = () => performance.now(),
   ) {
     this.began = this.now() - this.since();
-    this.key = this.known();
-    this.look();
+    if (this.sure()) this.key = this.known();
     this.keep();
     // Only a page that opens clears away what nobody needs: one that wakes may not see yet what was written meanwhile. Nor
     // does this one see what is just being written, so it leaves alone what may still be in use.
@@ -139,7 +138,6 @@ export class Count {
         const { ok, body } = await this.ask<News & { error?: NameError }>('/name', { key, name });
         if (!ok || key !== this.key) return body.error ?? 'offline';
         this.learn(body);
-        this.onChange();
         return null;
       } catch {
         return 'offline';
@@ -155,8 +153,10 @@ export class Count {
         // The cookie may know somebody this page does not know of yet.
         await this.settle();
         const { key } = this;
+        // Another tab may hear of it before this one, and what is tapped there from then on is somebody else's.
+        const all = this.names();
         const { ok } = await this.ask('/forget', { key });
-        if (ok) await this.renew(key);
+        if (ok) await this.renew(key, all);
         return ok && (await this.copy());
       } catch {
         return false;
@@ -189,7 +189,8 @@ export class Count {
       clearTimeout(this.timer);
     }
     this.due = at;
-    this.timer = setTimeout(() => {
+    this.timer = setTimeout(async () => {
+      await this.moment();
       this.timer = null;
       void this.alone(() => this.report());
     }, at - this.since());
@@ -201,7 +202,7 @@ export class Count {
     let wait = this.me.every;
     try {
       await this.settle();
-      this.look(); // a page that has just woken may not have been told yet
+      this.look();
       const { key } = this;
       const next = key && this.next();
       if (next) {
@@ -220,7 +221,7 @@ export class Count {
           else if (status === 400) {
             // It cannot read them: as good as dealt with.
             this.me = { ...this.me, done: { ...this.me.done, [run]: to } };
-            this.learn(this.me);
+            this.keep();
           }
         }
       }
@@ -243,18 +244,23 @@ export class Count {
   }
 
   private take({ say, ...news }: News & { say?: Say }) {
-    const before = this.shown;
-    this.learn(news);
-    this.held = say === 'follow' ? before : 0;
+    this.held = say === 'follow' ? this.shown : 0;
     this.asleep = say === 'rest' || say === 'full';
+    this.learn(news);
     this.onSay(say ?? null);
   }
 
-  /** An answer may have been overtaken by a later one, given to another tab. */
   private learn(news: News) {
-    this.me = later(this.me, news);
-    this.recount();
+    this.me = this.later(this.me, news);
     this.keep();
+  }
+
+  /** An answer may have been overtaken by a later one, given to another tab. The server forgets a page load after forty
+   *  others: what the earlier of the two says of it holds as long as its record is there. */
+  private later(a: News, b: News): News {
+    const [old, last] = b.at > a.at ? [a, b] : [b, a];
+    const left = Object.entries(old.done).filter(([run]) => !(run in last.done) && this.store.getItem(LOAD + run));
+    return { ...last, done: { ...last.done, ...Object.fromEntries(left) } };
   }
 
   /** Says something to the server. Throws where that does not work, or the server has asked for a pause. */
@@ -282,56 +288,68 @@ export class Count {
     return /^[a-z2-7]{26}$/.exec(this.store.getItem(KEY) ?? '')?.[0] ?? '';
   }
 
+  /** Whether a page has gone by that already. Otherwise it may be one of two that are being made right now. */
+  private sure(): boolean {
+    const key = this.known();
+    return key !== '' && this.names().some((name) => this.read(name)?.key === key);
+  }
+
   /** Goes by what is on the device: another tab may have had us forgotten, or have heard something later. */
   private look() {
-    const key = this.known();
-    // (As long as it is not known who we are, see `settle`.)
-    if (this.key && key !== this.key) {
-      // From here on somebody else, or nobody for now. What was tapped before goes with whom it was tapped by.
-      this.store.removeItem(LOAD + this.run);
-      [this.key, this.me, this.taps, this.copied, this.held, this.asleep] = [key, nothing, [], 0, 0, false];
-    }
+    if (this.key && this.known() !== this.key) this.part();
     for (const { news, copied } of this.loads()) {
-      this.me = later(this.me, news);
+      this.me = this.later(this.me, news);
       this.copied = Math.max(this.copied, copied);
     }
-    this.recount();
+    this.taps = this.open(this.run, this.taps, this.began);
+    this.others = this.loads().reduce((n, { taps }) => n + taps.length, 0);
     this.onChange();
   }
 
+  /** From here on nobody, until `settle` finds out who. What was tapped before goes with whom it was tapped by. */
+  private part() {
+    this.store.removeItem(LOAD + this.run);
+    [this.key, this.me, this.copied, this.held, this.asleep] = ['', nothing, 0, 0, false];
+    this.afresh();
+  }
+
   /** Somebody has been forgotten: nothing of theirs stays on the device, and whoever taps on is somebody new. */
-  private async renew(key: string) {
-    await this.moment(100);
+  private async renew(key: string, records: string[] = []) {
+    if (key === this.key) this.part();
+    this.look();
+    await this.moment();
     // (Unless another tab has seen to it.)
-    if (this.known() === key) {
-      this.store.setItem(KEY, random(26));
-      for (const name of this.names()) this.store.removeItem(name);
-    }
+    if (this.known() === key) this.store.setItem(KEY, '');
+    for (const name of this.names()) if (records.includes(name) || this.read(name)?.key === key) this.store.removeItem(name);
     this.look();
   }
 
   /** Finds out who we are: whom the device knows, or the cookie, or somebody new. */
   private async settle() {
     if (this.key) return;
-    const found = this.known() ? null : await this.recall();
-    if (!this.known()) await this.moment(100);
-    if (!this.known()) {
-      this.store.setItem(KEY, found?.key ?? random(26));
-      // Two tabs that open at the same moment may both make somebody. A second later both go by what is on the device, and
-      // until then what is tapped is nobody's.
-      if (!found) await this.moment(1000);
-    }
+    const found = this.store.getItem(KEY) === null ? await this.recall() : null;
+    if (!this.known()) await this.moment();
+    // (Unless they have been forgotten meanwhile.)
+    const back = this.store.getItem(KEY) === null ? found : null;
+    if (!this.known()) this.store.setItem(KEY, back?.key ?? random(26));
+    // Two tabs that open at the same moment may both make somebody. A second later both go by what is on the device, and
+    // until then what is tapped is nobody's.
+    if (!back && !this.sure()) await this.moment(1000);
     this.key = this.known();
     if (found && found.key === this.key) [this.me, this.copied] = [found.news, this.now()];
     this.keep();
   }
 
-  /** Whoever says who this browser is listens first: a page that was away hears only now what others have written, and one
-   *  that was away while it listened begins again. */
-  private async moment(ms: number): Promise<void> {
-    const from = this.now();
-    await new Promise((done) => setTimeout(done, ms));
-    if (this.now() - from > ms + 1000) return this.moment(ms);
+  /** Whoever reports, or says who this browser is, listens first: a page that was away hears only now what others have
+   *  written. One that nods off while it listens begins again. (After a short while only once: in the background every
+   *  timer is that late.) */
+  private async moment(ms = 500) {
+    for (let left = ms, again = true; left > 0; left -= 100) {
+      const from = this.now();
+      await new Promise((done) => setTimeout(done, 100));
+      const took = this.now() - from;
+      if (took > 1500 || (again && took > 300)) [left, again] = [ms + 100, took > 1500];
+    }
   }
 
   /** The browser may have thrown away what this page had stored: the cookie still has the key, and the server the rest.
@@ -348,15 +366,16 @@ export class Count {
     return ok ? { key, news: body } : null;
   }
 
-  /** Has the site's cookie say the same as the device: the key, or nothing while the server knows nobody by it. */
+  /** Has the site's cookie say the same as the device. */
   private async copy(): Promise<boolean> {
-    await this.moment(100);
-    const mine = () => (this.me.at ? this.key : null);
-    const key = mine();
-    const done = await fetch(COPY, { method: 'POST', body: JSON.stringify({ key }), signal: AbortSignal.timeout(5000) }).then((a) => a.ok, () => false);
-    if (key !== mine()) return this.copy(); // another tab has changed it meanwhile
+    await this.moment();
+    const key = this.store.getItem(KEY);
+    // The browser has just thrown it away: only the cookie still knows.
+    if (key === null) return false;
+    const done = await fetch(COPY, { method: 'POST', body: JSON.stringify({ key: key || null }), signal: AbortSignal.timeout(5000) }).then((a) => a.ok, () => false);
+    if (this.store.getItem(KEY) !== key) return this.copy(); // another tab has changed it meanwhile
     if (!done) this.failures++;
-    else if (key) this.copied = this.now();
+    else if (key && key === this.key) this.copied = this.now();
     return done;
   }
 
@@ -377,21 +396,32 @@ export class Count {
     setTimeout(() => this.keep(), 300 + this.taps.length / 2);
   }
 
-  private keep(final = false) {
+  /** Writes down what this page knows, with what others have written meanwhile. Says whether there was room for it. */
+  private keep(final = false): boolean {
     this.saving = false;
+    this.look();
     const { key, me: news, copied, taps, began } = this;
     const load: Load = { key, news, copied, taps, began, saved: this.now(), final };
-    if (taps.length || news.at) this.store.setItem(LOAD + this.run, JSON.stringify(load));
-    else this.store.removeItem(LOAD + this.run);
+    let room = true;
+    try {
+      if (taps.length || news.at) this.store.setItem(LOAD + this.run, JSON.stringify(load));
+      else this.store.removeItem(LOAD + this.run);
+    } catch {
+      room = false;
+    }
     // By that news the taps in these are dealt with, and nobody writes them any more.
     for (const { run, taps, final } of this.loads()) if (final && !taps.length) this.store.removeItem(LOAD + run);
+    return room;
   }
 
   /** What was tapped so far goes into a final record, for whoever finds it, and this page goes on as another page load. */
   private hand() {
-    this.keep(true);
+    if (this.keep(true)) this.afresh();
+    this.look();
+  }
+
+  private afresh() {
     [this.run, this.began, this.taps] = [random(16), this.now() - this.since(), []];
-    this.recount();
   }
 
   /** The records of other page loads. */
@@ -400,13 +430,14 @@ export class Count {
     return names.filter((name) => name.startsWith(LOAD) && name !== LOAD + this.run);
   }
 
-  /** Those of whoever we are, each with the taps that are still to be dealt with. */
+  /** Those of whoever we are, the oldest first, each with the taps that are still to be dealt with. */
   private loads(): (Load & { run: string })[] {
-    return this.names().flatMap((name) => {
+    const loads = this.names().flatMap((name) => {
       const run = name.slice(LOAD.length);
       const load = this.read(name);
       return load?.taps && (!load.key || load.key === this.key) ? { ...load, run, taps: this.open(run, load.taps, load.began) } : [];
     });
+    return loads.sort((a, b) => a.began - b.began);
   }
 
   /** The taps of a page load that are still to be dealt with. The server remembers it for a day, and would count them again
@@ -414,10 +445,5 @@ export class Count {
   private open(run: string, taps: Tap[], began: number): Tap[] {
     const upto = this.me.done[run] ?? -1;
     return taps.filter(([t]) => t > upto && this.now() - began - t <= DAY);
-  }
-
-  private recount() {
-    this.taps = this.open(this.run, this.taps, this.began);
-    this.others = this.loads().reduce((n, { taps }) => n + taps.length, 0);
   }
 }

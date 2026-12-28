@@ -16,8 +16,8 @@ function memory(): Store {
 
 export const device = ((): Store => {
   try {
-    // Missing inside some apps, and an error where the site may store nothing: at the latest when it tries to.
-    localStorage.setItem('trout?', '');
+    // Missing inside some apps, and an error where the site may store nothing, or nothing more: at the latest when it tries.
+    localStorage.setItem('trout?', ' '.repeat(10_000));
     localStorage.removeItem('trout?');
     return localStorage;
   } catch {

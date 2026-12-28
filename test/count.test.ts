@@ -15,6 +15,8 @@ const settle = async () => {
 /** Time that moves only when told to, from one thing that is due to the next, each with all that follows from it. */
 class Clock {
   now = 1_800_000_000_000;
+  /** How often it rang. */
+  rang = 0;
   private due: { at: number; work: () => void; id: number }[] = [];
   private id = 0;
   set = (work: () => void, ms = 0) => {
@@ -29,6 +31,7 @@ class Clock {
     for (await settle(); this.due[0] && this.due[0].at <= end; await settle()) {
       const { at, work } = this.due.shift()!;
       this.now = Math.max(this.now, at);
+      this.rang++;
       work();
     }
     this.now = end;
@@ -37,16 +40,18 @@ class Clock {
 
 /** An open page. Asleep, in the browser's memory or on a locked phone, it does nothing; what happens is there when it wakes.
  *  Gone, it never does anything again. */
-type Tab = { count: Count; copy: Map<string, string>; writing: Map<string, number>; asleep: boolean; gone: boolean; late: (() => void)[] };
+type Late = { work: () => void; news: boolean };
+type Tab = { count: Count; copy: Map<string, string>; writing: Map<string, number>; asleep: boolean; hidden: boolean; gone: boolean; late: Late[] };
 const page = new AsyncLocalStorage<Tab | undefined>();
-const as = (tab: Tab | undefined, work: () => void) => {
-  if (tab && (tab.asleep || tab.late.length)) tab.late.push(work);
+/** `news`: it is told what another tab has written. Otherwise a timer of its own, or an answer. */
+const as = (tab: Tab | undefined, work: () => void, news = false) => {
+  if (tab && (tab.asleep || tab.late.length)) tab.late.push({ work, news });
   else if (!tab?.gone) page.run(tab, work);
 };
 /** Awake again, a page does what has come meanwhile, one thing after the other, each with all that follows from it at once. */
 const catchUp = (tab: Tab) => {
   if (tab.asleep || tab.gone || !tab.late.length) return;
-  page.run(tab, tab.late[0]!);
+  page.run(tab, tab.late[0]!.work);
   setImmediate(() => {
     tab.late.shift();
     catchUp(tab);
@@ -57,12 +62,18 @@ const catchUp = (tab: Tab) => {
 class Device {
   /** That moment, in ms. */
   lag = 0;
-  /** A page that is asleep is told only when it wakes. Browsers differ in whether it could see the change before that. */
-  seesAsleep = false;
+  /** Browsers differ in whether a tab, awake or asleep, sees a change before it is told of it; and in what a page does first
+   *  when it wakes: its own timers and answers, or hear what the others have written. */
+  early = false;
+  hasty = false;
+  /** How many characters there is room for. */
+  room = Infinity;
   /** How often something was written. */
   writes = 0;
-  /** Which tab writes a record, and which records are final. Whoever breaks that is noted here, and fails the test. */
-  owners = new Map<string, Tab>();
+  /** Which tab writes a record, whose taps are in it, and which records are final. Whoever breaks that is noted here, and
+   *  fails the test. */
+  writers = new Map<string, Tab>();
+  people = new Map<string, string>();
   final = new Set<string>();
   broken: string[] = [];
   map = new Map<string, string>();
@@ -74,32 +85,34 @@ class Device {
     const put = (into: Map<string, string>, k: string, v: string | null) => (v === null ? into.delete(k) : into.set(k, v));
     const write = (k: string, v: string | null) => {
       if (tab.gone || (copy.get(k) ?? null) === v) return;
+      const size = [...copy].reduce((n, [name, value]) => n + (name === k ? 0 : name.length + value.length), k.length);
+      if (v !== null && size + v.length > this.room) throw new DOMException('full', 'QuotaExceededError');
       this.writes++;
       if (v !== null && k.startsWith('trout-')) {
-        if ((this.owners.get(k) ?? tab) !== tab) this.broken.push(`${k} is somebody else's`);
+        const { key, final } = JSON.parse(v);
+        if ((this.writers.get(k) ?? tab) !== tab) this.broken.push(`${k} is another tab's`);
+        if ((this.people.get(k) || key) !== key) this.broken.push(`${k} is somebody else's`);
         if (this.final.has(k)) this.broken.push(`${k} was final`);
-        this.owners.set(k, tab);
-        if (JSON.parse(v).final) this.final.add(k);
+        this.writers.set(k, tab);
+        this.people.set(k, key);
+        if (final) this.final.add(k);
       }
       put(copy, k, v);
       writing.set(k, (writing.get(k) ?? 0) + 1);
-      const tell = () => {
-        for (const other of tabs) {
-          // Whoever has just written this too does not see it: theirs arrives later.
-          const see = () => other.writing.get(k) || put(other.copy, k, map.get(k) ?? null);
-          if (other === tab) continue;
-          if (this.seesAsleep) see();
-          as(other, () => {
-            see();
-            other.count.heard();
-          });
-        }
-      };
       const arrive = () => {
         writing.set(k, writing.get(k)! - 1);
         put(map, k, v);
-        if (this.lag) tell();
-        else setImmediate(tell);
+        for (const other of tabs) {
+          if (other === tab) continue;
+          // Whoever has just written this too does not see it: theirs arrives later.
+          const see = () => other.writing.get(k) || put(other.copy, k, map.get(k) ?? null);
+          if (this.early) see();
+          const hear = () => {
+            see();
+            other.count.heard();
+          };
+          setImmediate(() => as(other, hear, true));
+        }
       };
       if (this.lag) clock.set(arrive, this.lag);
       else arrive();
@@ -108,7 +121,8 @@ class Device {
       get length() {
         return copy.size;
       },
-      key: (i: number) => [...copy.keys()][i] ?? null,
+      // In whatever order the browser likes. The names are made up at random.
+      key: (i: number) => [...copy.keys()].sort()[i] ?? null,
       getItem: (k: string) => copy.get(k) ?? null,
       setItem: (k: string, v: string) => write(k, v),
       removeItem: (k: string) => write(k, null),
@@ -120,8 +134,8 @@ class Device {
   /** Taps on it that the server has not dealt with, as far as the pages know. */
   get unsent() {
     const loads = [...this.map].flatMap(([k, v]) => (k.startsWith('trout-') ? [{ run: k.slice(6), ...JSON.parse(v) }] : []));
-    const { done } = loads.reduce((last, { news }) => (news.at > last.at ? news : last), { at: 0, done: {} });
-    return loads.reduce((n, { run, taps }) => n + taps.filter(([t]: [number]) => t > (done[run] ?? -1)).length, 0);
+    const upto = (run: string) => Math.max(...loads.map(({ news }) => news.done[run] ?? -1));
+    return loads.reduce((n, { run, taps }) => n + taps.filter(([t]: [number]) => t > upto(run)).length, 0);
   }
 }
 
@@ -195,6 +209,9 @@ class Server {
   get total() {
     return [...this.people.values()].reduce((n, p) => n + p.count, 0);
   }
+  get names() {
+    return [...this.people.values()].map((p) => p.name);
+  }
 }
 
 let clock: Clock;
@@ -204,7 +221,7 @@ let jump = 0;
 /** Opens the page in a tab. */
 const open = () => {
   const start = clock.now;
-  const tab = { copy: new Map(device.map), writing: new Map(), asleep: false, gone: false, late: [] as (() => void)[] } as unknown as Tab;
+  const tab = { copy: new Map(device.map), writing: new Map(), asleep: false, hidden: false, gone: false, late: [] as Late[] } as unknown as Tab;
   device.tabs.add(tab);
   const c = page.run(tab, () => new Count('https://count', device.view(tab) as never, () => clock.now + jump, () => clock.now - start));
   for (const does of ['tap', 'leave', 'heard', 'name', 'forget', 'board'] as const) {
@@ -231,7 +248,10 @@ const sleep = (c: Count) => {
 const wake = (c: Count) => {
   const tab = tabOf(c);
   tab.asleep = false;
-  c.heard(400);
+  if (device.hasty) {
+    tab.late.sort((a, b) => Number(a.news) - Number(b.news));
+    as(tab, () => c.heard(400));
+  } else c.heard(400);
   catchUp(tab);
 };
 const taps = async (c: Count, n: number, gap = 100) => {
@@ -241,12 +261,15 @@ const taps = async (c: Count, n: number, gap = 100) => {
   }
 };
 const pass = (ms: number) => clock.pass(ms);
-/** "Forget me", and the moment it takes. */
-const forget = async (c: Count) => {
-  const done = c.forget();
-  await pass(300);
-  return done;
+/** Time goes on until `work` is done. */
+const until = async <T>(work: Promise<T>) => {
+  let over = false;
+  void work.finally(() => (over = true));
+  for (let i = 0; i < 1000 && !over; i++) await pass(20);
+  assert.ok(over, 'it takes for ever');
+  return work;
 };
+const forget = (c: Count) => until(c.forget());
 /** A door in the connection: what goes through `path` waits until it is opened. */
 const door = (path: string) => {
   let go = () => {};
@@ -266,7 +289,9 @@ const begin = () => {
   const { set, clear } = clock;
   const later = (work: () => void, ms: number) => {
     const tab = page.getStore();
-    return set(() => as(tab, work), ms);
+    // In the background it goes off with the next full second.
+    const late = tab?.hidden ? 1000 - ((clock.now + ms) % 1000) : 0;
+    return set(() => as(tab, work), ms + late);
   };
   const fetch = (url: string, init: { signal?: AbortSignal; body?: string }) => {
     if (!init.signal) throw new Error('This could take for ever.');
@@ -387,6 +412,66 @@ test('what a tab that was killed had not reported, another one reports by itself
   close(a);
   await pass(60_000);
   assert.deepEqual([server.total, b.shown], [3, 3]);
+});
+
+for (const [what, meanwhile] of [
+  ['was killed', (c: Count) => close(c)],
+  ['is only idle', () => {}],
+] as [string, (c: Count) => void][])
+  test(`what one tab reports for another that ${what} counts once, however many page loads come after it`, async () => {
+    const [a, b] = [open(), open()];
+    await pass(2000);
+    server.before = network;
+    await taps(a, 5);
+    await pass(11_000);
+    server.before = () => {};
+    meanwhile(a);
+    b.heard(400);
+    await pass(1000);
+    assert.equal(server.total, 5);
+    for (let i = 1; i <= server.keeps + 5; i++) {
+      b.leave();
+      b.heard(400);
+      await taps(b, 1);
+      await pass(8000);
+      assert.deepEqual([server.total, b.shown], [5 + i, 5 + i]);
+    }
+  });
+
+test('nor does a page that wakes report what was dealt with that long ago', async () => {
+  device.hasty = true;
+  const [a, b] = [open(), open()];
+  await taps(a, 1);
+  await pass(8000);
+  server.after = network;
+  await taps(a, 4);
+  sleep(a);
+  await settle();
+  server.after = () => {};
+  for (let i = 0; i < server.keeps + 5; i++) {
+    b.heard(400);
+    await taps(b, 1);
+    await pass(8000);
+    b.leave();
+  }
+  wake(a);
+  await pass(30_000);
+  assert.deepEqual([server.total, a.shown, b.shown], [50, 50, 50]);
+});
+
+test('what was tapped first is reported first', async () => {
+  server.before = network;
+  for (let i = 1; i <= 6; i++) {
+    const c = open();
+    await taps(c, i);
+    await pass(1000);
+    c.leave();
+    close(c);
+  }
+  server.before = () => {};
+  open();
+  await pass(30_000);
+  assert.deepEqual(server.bodies.map((b) => b.taps.length), [1, 2, 3, 4, 5, 6]);
 });
 
 test('a page that opens does not clear away what another tab has only just written', async () => {
@@ -533,6 +618,7 @@ test('however often somebody reloads, or leaves and comes back, nothing is count
   await pass(20_000);
   assert.deepEqual([server.total, c.shown], [63, 63]);
   assert.ok(device.map.size <= 3, `${device.map.size} things on the device`);
+  assert.equal(Object.keys(c.me.done).length, server.keeps);
 });
 
 test('a page that only looks in hands on the count', async () => {
@@ -694,8 +780,9 @@ test('a pause lasts as long as the server asks', async () => {
   await taps(c, 1);
   await pass(3000);
   server.refuse = null;
+  clock.rang = 0;
   await pass(7195_000);
-  assert.equal(server.asked, 1);
+  assert.deepEqual([server.asked, clock.rang], [1, 0]);
   await pass(120_000);
   assert.deepEqual([server.asked, server.total], [2, 1]);
 });
@@ -789,6 +876,28 @@ test('no more is kept than can count in a day, and writing it down does not get 
   assert.ok(device.writes <= 1, `${device.writes} times in two seconds`);
 });
 
+test('a device that is full stops nothing', async () => {
+  const c = open();
+  await taps(c, 3);
+  await pass(8000);
+  device.room = 0;
+  await taps(c, 3);
+  await pass(1000);
+  c.leave();
+  await settle();
+  assert.deepEqual([server.total, c.shown, c.online], [6, 6, true]);
+  await taps(c, 3);
+  await pass(8000);
+  assert.equal(await c.name('Ada'), null);
+  assert.deepEqual([server.total, c.shown, c.me.name], [9, 9, 'Ada']);
+  // And when there is room again, what it knows is there.
+  device.room = Infinity;
+  c.leave();
+  close(c);
+  const next = open();
+  assert.deepEqual([next.shown, next.me.name], [9, 'Ada']);
+});
+
 // ---- One browser, one person ------------------------------------------------------------------------------------------
 
 test('two tabs opened together are one person', async () => {
@@ -815,6 +924,74 @@ for (const lag of [30, 150, 400])
       assert.equal(server.people.size, 1);
       assert.deepEqual([server.total, a.shown, b.shown, open().shown], [5, 5, 5, 5]);
     });
+
+test('and so are three, however close together they open', async () => {
+  const gaps = Array.from({ length: 13 }, (_, i) => i * 100);
+  for (const lag of [40, 150, 400])
+    for (const second of gaps)
+      for (const third of gaps) {
+        begin();
+        device.lag = lag;
+        const tabs: Count[] = [];
+        for (const gap of [0, second, third]) {
+          await pass(gap);
+          const c = open();
+          c.tap(1, 1, 0);
+          tabs.push(c);
+        }
+        await pass(20_000);
+        assert.deepEqual([server.people.size, server.total, ...tabs.map((c) => c.shown)], [1, 3, 3, 3, 3], `lag ${lag}, after ${second} and ${third} ms`);
+      }
+});
+
+test('also when one of them is away for a moment before they know who they are', async () => {
+  for (const lag of [40, 400])
+    for (const hasty of [false, true])
+      for (let from = 100; from < 1500; from += 100)
+        for (const away of [150, 500, 1000, 1300, 3000]) {
+          begin();
+          device.lag = lag;
+          device.hasty = hasty;
+          const [a, b] = [open(), open()];
+          a.tap(1, 1, 0);
+          await pass(from);
+          sleep(a);
+          await pass(away);
+          wake(a);
+          await taps(b, 2);
+          await pass(20_000);
+          assert.deepEqual([server.people.size, server.total, a.shown, b.shown], [1, 3, 3, 3], `lag ${lag}, ${hasty}, after ${from} for ${away} ms`);
+        }
+});
+
+test('or nods off, and then falls asleep while somebody opens another one', async () => {
+  for (let awake = 50; awake < 700; awake += 50) {
+    begin();
+    device.hasty = true;
+    const a = open();
+    a.tap(1, 1, 0);
+    await pass(50);
+    sleep(a);
+    await pass(400);
+    wake(a);
+    await pass(awake);
+    sleep(a);
+    const b = open();
+    await taps(b, 2);
+    await pass(8000);
+    wake(a);
+    await pass(20_000);
+    assert.deepEqual([server.people.size, server.total, a.shown, b.shown], [1, 3, 3, 3], `awake for ${awake} ms`);
+  }
+});
+
+test('a page in the background, where every timer is late, still finds out who it is and reports', async () => {
+  const c = open();
+  c.tap(1, 1, 0);
+  tabOf(c).hidden = true;
+  await pass(25_000);
+  assert.deepEqual([server.total, c.shown, device.unsent], [1, 1, 0]);
+});
 
 test('a tab that finds out late who it is joins whom the device knows by then', async () => {
   const cookie = door('/api/me');
@@ -860,6 +1037,101 @@ for (const [what, lag, meanwhile] of [
     const c = open();
     assert.deepEqual([server.total, a.shown, c.shown, a.me.name, c.me.name], [8, 8, 8, 'Bea', 'Bea']);
   });
+
+test('nor news that only this tab has, when it has cleared the other one away', async () => {
+  const [a, b] = [open(), open()];
+  await taps(a, 5);
+  const answer = door('/tap');
+  server.after = answer.wait;
+  await pass(4000);
+  server.after = () => {};
+  await taps(b, 3);
+  assert.equal(await until(b.name('Bea')), null);
+  b.leave();
+  await settle();
+  close(b);
+  await taps(a, 1);
+  await pass(1000);
+  assert.equal(device.map.size, 2);
+  server.before = network;
+  answer.open();
+  await settle();
+  assert.deepEqual([a.shown, a.me.name], [9, 'Bea']);
+});
+
+for (const how of ['before it is told what others have written', 'on waking, before it hears what has happened'])
+  test(`nor does one that a page deals with ${how}`, async () => {
+    device.early = device.hasty = true;
+    const [a, b] = [open(), open()];
+    await taps(a, 1);
+    await pass(8000);
+    assert.equal(await a.name('Ada'), null);
+    await taps(a, 4);
+    const answer = door('/tap');
+    server.after = answer.wait;
+    await pass(7000);
+    server.after = () => {};
+    assert.equal(server.total, 5);
+    if (how.startsWith('on')) {
+      tabOf(a).asleep = true;
+      answer.open();
+      await settle();
+    }
+    await taps(b, 3);
+    assert.equal(await b.name('Bea'), null);
+    b.leave();
+    close(b);
+    answer.open();
+    if (how.startsWith('on')) wake(a);
+    await pass(1000);
+    const c = open();
+    assert.deepEqual([server.total, a.shown, c.shown, a.me.name, c.me.name], [8, 8, 8, 'Bea', 'Bea']);
+  });
+
+test('a page that finds out who it is after another one has closed knows all that one knew', async () => {
+  const cookie = door('/api/me');
+  server.after = cookie.wait;
+  const a = open();
+  await settle();
+  server.after = () => {};
+  const b = open();
+  await taps(b, 5);
+  assert.equal(await until(b.name('Ada')), null);
+  b.leave();
+  await settle();
+  close(b);
+  assert.ok(!knows(a));
+  cookie.open();
+  await pass(1500);
+  const c = open();
+  assert.deepEqual([a.shown, a.me.name, c.shown, c.me.name], [5, 'Ada', 5, 'Ada']);
+});
+
+test('and so does one that the cookie has told who it is, by an answer that was given before', async () => {
+  const first = open();
+  await taps(first, 5);
+  await pass(8000);
+  assert.equal(await first.name('Ada'), null);
+  close(first);
+  device.map.clear();
+  const answer = door('/me');
+  server.after = answer.wait;
+  const a = open();
+  await settle();
+  server.after = () => {};
+  const b = open();
+  await pass(1000);
+  await taps(b, 3);
+  assert.equal(await b.name('Bea'), null);
+  b.leave();
+  await settle();
+  close(b);
+  assert.ok(!knows(a));
+  answer.open();
+  await pass(1000);
+  const c = open();
+  assert.deepEqual([server.people.size, a.shown, a.me.name, c.shown, c.me.name], [1, 8, 'Bea', 8, 'Bea']);
+});
 
 test('a second tab takes nothing from a page that is still being tapped', async () => {
   const a = open();
@@ -928,7 +1200,7 @@ test('it is there without a tap, also in the next page, and when the browser for
   for (let i = 0; i < 2; i++) {
     device.map.clear();
     const b = open();
-    await pass(200);
+    await pass(600);
     has(b);
     close(b);
     const c = open();
@@ -939,7 +1211,7 @@ test('it is there without a tap, also in the next page, and when the browser for
   tabOf(a).copy.clear();
   a.heard(400);
   assert.equal(a.shown, 0);
-  await pass(500);
+  await pass(2000);
   has(a);
   // The cookie has had its copy, and nothing of all this gives it another.
   await taps(a, 1);
@@ -1083,14 +1355,31 @@ test('forgetting leaves nothing, and whoever taps on is somebody new', async () 
   let seen = c.shown;
   c.onChange = () => (seen = c.shown);
   assert.ok(seen > 7);
+  const { looks } = server;
   assert.equal(await forget(c), true);
-  assert.deepEqual([seen, ...nothing()], [0, ...NOTHING]);
+  assert.deepEqual([seen, device.key, ...nothing()], [0, '', ...NOTHING]);
   await pass(20_000);
   assert.deepEqual([c.shown, ...nothing()], [0, ...NOTHING]);
   await taps(c, 1);
-  await pass(4000);
-  assert.deepEqual([server.total, c.shown], [1, 1]);
+  await pass(6000);
+  assert.deepEqual([server.total, c.shown, server.looks], [1, 1, looks]);
   assert.notEqual(device.key, key);
+});
+
+test('nor do the taps stay of a page that closed before it found out whose they were', async () => {
+  server.before = network;
+  const lost = open();
+  await taps(lost, 3);
+  lost.leave();
+  await settle();
+  close(lost);
+  server.before = (path) => path === '/tap' && network();
+  const c = open();
+  await taps(c, 2);
+  await pass(8000);
+  assert.equal(c.shown, 5);
+  assert.equal(await forget(c), true);
+  assert.deepEqual([c.shown, ...nothing()], [0, ...NOTHING]);
 });
 
 for (const say of ['follow', 'rest'])
@@ -1124,8 +1413,7 @@ test('forgetting while the first answer is on its way still forgets', async () =
   const done = c.forget();
   await pass(1000);
   answer.open();
-  await pass(300);
-  assert.equal(await done, true);
+  assert.equal(await until(done), true);
   await pass(20_000);
   assert.deepEqual([c.shown, ...nothing()], [0, ...NOTHING]);
 });
@@ -1145,8 +1433,7 @@ for (const failed of [false, true])
     const done = b.forget();
     await pass(1000);
     cookie.open();
-    await pass(1000);
-    assert.equal(await done, true);
+    assert.equal(await until(done), true);
     await pass(20_000);
     assert.deepEqual([b.shown, ...nothing()], [0, ...NOTHING]);
   });
@@ -1180,10 +1467,13 @@ for (const fault of [network, broken])
   });
 
 test('whoever was forgotten, though the answer to that was lost, is somebody new from the next report on', async () => {
-  const c = open();
+  const [c, killed] = [open(), open()];
   await taps(c, 3);
   await pass(8000);
   assert.equal(await c.name('Ada'), null);
+  await taps(killed, 2);
+  await pass(500);
+  close(killed);
   server.after = (path) => path === '/forget' && network();
   assert.equal(await forget(c), false);
   server.after = () => {};
@@ -1206,10 +1496,25 @@ test('forgetting in one tab is forgetting in all of them', async () => {
   const done = a.forget();
   await settle();
   answer.open();
-  await pass(300);
-  assert.equal(await done, true);
+  assert.equal(await until(done), true);
   await pass(20_000);
   assert.deepEqual([a.shown, b.shown, ...nothing()], [0, 0, ...NOTHING]);
+});
+
+test('also when they are being tapped, and hear of it late', async () => {
+  for (let ms = 0; ms < 320; ms += 20) {
+    begin();
+    device.lag = 150;
+    const [a, b] = [open(), open()];
+    await taps(b, 3);
+    await pass(8000);
+    const done = a.forget();
+    await pass(ms);
+    for (; b.shown; await pass(40)) b.tap(1, 1, 0);
+    assert.equal(await until(done), true);
+    await pass(1000);
+    assert.deepEqual([a.shown, b.shown, ...nothing()], [0, 0, ...NOTHING], `after ${ms} ms`);
+  }
 });
 
 test('forgetting before the first taps of another tab have reached the server', async () => {
@@ -1239,14 +1544,50 @@ test('a tab that hears first that somebody has been forgotten keeps none of thei
   await settle();
   upload.open();
   await pass(1000);
-  assert.equal(a.shown, 0);
+  assert.deepEqual([a.shown, b.shown], [0, 0]);
   await taps(a, 1);
+  await taps(b, 1);
   answer.open();
-  await pass(300);
-  assert.equal(await done, true);
+  assert.equal(await until(done), true);
   await pass(20_000);
   // Only what was tapped since.
-  assert.deepEqual([server.people.size, server.total, a.shown, b.shown], [1, 1, 1, 1]);
+  assert.deepEqual([server.people.size, server.total, a.shown, b.shown], [1, 2, 2, 2]);
+});
+
+test('two tabs that hear of it at about the same moment make one new person, who keeps every tap', async () => {
+  for (const lag of [0, 40, 150, 400])
+    for (const gap of [-1500, -900, -450, -300, -150, -20, 0, 20, 150, 300, 450, 900, 1500]) {
+      begin();
+      const [a, b] = [open(), open()];
+      await taps(a, 3);
+      await pass(8000);
+      device.lag = lag;
+      // One is told that somebody has been forgotten by the answer to its report, the other by the answer to "Forget me".
+      const [report, answer] = [door('/tap'), door('/forget')];
+      server.before = report.wait;
+      server.after = answer.wait;
+      await taps(b, 1);
+      await pass(7000);
+      const done = a.forget();
+      await settle();
+      // Whoever knows is tapped at once, and leaves.
+      const tell = async (door: { open: () => void }, c: Count, n: number) => {
+        door.open();
+        await settle();
+        assert.ok(c.shown <= 3, `lag ${lag}, gap ${gap}`);
+        for (let i = 0; i < n; i++) c.tap(1, 1, 0);
+        c.leave();
+      };
+      if (gap < 0) await tell(report, b, 3);
+      else await tell(answer, a, 1);
+      await pass(Math.abs(gap));
+      if (gap < 0) await tell(answer, a, 1);
+      else await tell(report, b, 3);
+      server.before = server.after = () => {};
+      assert.equal(await until(done), true);
+      await pass(20_000);
+      assert.deepEqual([server.people.size, server.total, a.shown, b.shown, device.unsent], [1, 4, 4, 4, 0], `lag ${lag}, gap ${gap}`);
+    }
 });
 
 test('a page that finds out who it is while another one has them forgotten knows nothing of them', async () => {
@@ -1255,6 +1596,7 @@ test('a page that finds out who it is while another one has them forgotten knows
   await pass(4000);
   await a.name('Ada');
   close(a);
+  const { key } = device;
   device.map.clear();
   const answer = door('/me');
   server.after = answer.wait;
@@ -1264,8 +1606,9 @@ test('a page that finds out who it is while another one has them forgotten knows
   const c = open();
   assert.equal(await forget(c), true);
   answer.open();
-  await pass(1000);
+  await pass(3000);
   assert.deepEqual([b.shown, b.me.name], [0, null]);
+  assert.notEqual(device.key, key);
 });
 
 test('a page that closes in the moment another one forgets hands on neither its taps nor its news', async () => {
@@ -1333,7 +1676,7 @@ test('whoever comes after a forgotten one gets none of their taps, also not from
 
 test('a page that wakes looks who it is before it says anything', async () => {
   const [a, b] = [open(), open()];
-  device.seesAsleep = true;
+  device.early = device.hasty = true;
   await taps(a, 3);
   await pass(8000);
   await taps(a, 2);
@@ -1344,9 +1687,7 @@ test('a page that wakes looks who it is before it says anything', async () => {
   await pass(8000);
   const { key } = device;
   const { asked } = server;
-  tabOf(a).asleep = false;
-  tabOf(a).late.unshift(tabOf(a).late.splice(tabOf(a).late.findIndex((work) => `${work}`.includes('report')), 1)[0]!);
-  catchUp(tabOf(a));
+  wake(a);
   await pass(30_000);
   assert.deepEqual([server.asked, device.key, device.cookie], [asked, key, key]);
   assert.deepEqual([server.people.size, server.total, a.shown, b.shown], [1, 1, 1, 1]);
@@ -1389,12 +1730,11 @@ test('a page that hears on waking first that somebody was forgotten, and then wh
   upload.open();
   await settle();
   answer.open();
-  await pass(1000);
-  assert.equal(await done, true);
+  assert.equal(await until(done), true);
   await taps(b, 4);
   await pass(8000);
   wake(a);
-  await pass(8000);
+  await pass(1000);
   assert.deepEqual([server.people.size, server.total, a.shown, b.shown], [1, 4, 4, 4]);
 });
 
@@ -1434,9 +1774,33 @@ test('a copy of the key that arrives after forgetting does not stay', async () =
   assert.deepEqual([a.shown, b.shown, ...nothing()], [0, 0, ...NOTHING]);
 });
 
-test('a page that wakes hears first what happened, and makes none', async () => {
+for (const stays of [false, true])
+  test(`a page that wakes hears first what happened, and makes none of a forgotten one, whether it ${stays ? 'stays' : 'closes at once'}`, async () => {
+    const [a, b] = [open(), open()];
+    // Its first answer comes, and with it the time for a copy, when it is asleep.
+    await taps(a, 2);
+    const upload = door('/tap');
+    server.before = upload.wait;
+    await pass(3000);
+    const { key } = device;
+    sleep(a);
+    upload.open();
+    await settle();
+    server.before = () => {};
+    assert.equal(await forget(b), true);
+    await taps(b, 1);
+    await pass(8000);
+    wake(a);
+    await settle();
+    if (!stays) close(a);
+    await pass(20_000);
+    assert.deepEqual([server.people.size, server.total, device.cookie], [1, 1, device.key]);
+    assert.ok(!server.copies.includes(key));
+  });
+
+test('whoever comes next gets a copy of their own, also when a page has just made one of somebody forgotten since', async () => {
   const [a, b] = [open(), open()];
-  // Its first answer comes, and with it the time for a copy, when it is asleep.
+  // It is asleep when the time comes for a copy, and makes one of whoever is there when it wakes.
   await taps(a, 2);
   const upload = door('/tap');
   server.before = upload.wait;
@@ -1448,29 +1812,60 @@ test('a page that wakes hears first what happened, and makes none', async () => 
   assert.equal(await forget(b), true);
   await taps(b, 1);
   await pass(8000);
+  const { key } = device;
   wake(a);
-  await settle();
-  close(a);
+  await pass(100);
+  assert.equal(await forget(b), true);
+  assert.deepEqual(server.copies.slice(-2), [key, null]);
+  await taps(a, 1);
   await pass(20_000);
-  assert.deepEqual([server.people.size, server.total, server.copies], [1, 1, [null, device.key]]);
+  assert.deepEqual([server.people.size, server.total, device.cookie], [1, 1, device.key]);
+});
+
+test('the cookie does not lose what the browser throws away just when a new copy is due', async () => {
+  const c = open();
+  await taps(c, 5);
+  await pass(8000);
+  const { key } = device;
+  clock.now += 31 * 24 * HOUR;
+  await taps(c, 1);
+  while (server.total < 6) await pass(10);
+  device.map.clear();
+  tabOf(c).copy.clear();
+  await pass(2000);
+  c.heard();
+  await pass(8000);
+  assert.deepEqual([server.people.size, device.cookie, device.key, c.shown], [1, key, key, 6]);
 });
 
 // ---- Everything at once -----------------------------------------------------------------------------------------------
 
-test('whatever the connection, the tabs, the reloads and the naps do, every tap counts once for one person', async () => {
-  const [from, to] = (process.env.STORMS ?? '1-40').split('-').map(Number) as [number, number];
+/** The same numbers for the same seed, so that a story can be told again. */
+const dice = (seed: number) => {
+  let a = seed * 0x9e3779b9;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+test('whatever the connection, the tabs, the reloads and the naps do, every tap counts once for one person', async (context) => {
+  const [from, to = from] = (process.env.STORMS ?? '1-40').split('-').map(Number) as [number, number?];
   for (let storm = from; storm <= to; storm++) {
     begin();
-    let a = storm * 0x9e3779b9;
-    const random = () => {
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), a | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    const [random, theirs] = [dice(storm), dice(-storm)];
+    context.mock.method(Math, 'random', theirs);
+    context.mock.method(crypto, 'getRandomValues', (into: Uint8Array) => into.map(() => theirs() * 256));
     const pick = <T>(from: T[]) => from[Math.floor(random() * from.length)]!;
     device.lag = pick([0, 0, 5, 40, 150, 400]);
-    device.seesAsleep = random() < 0.5;
+    device.early = random() < 0.5;
+    device.hasty = random() < 0.5;
+    // Somebody who looks away after every few taps soon has more page loads than the server remembers. (While forty others
+    // are reported no request stays on its way, but while six are it may: so then it arrives at once or not at all.)
+    const restless = random() < 0.3;
+    server.keeps = restless ? 6 : 40;
     const tabs = Array.from({ length: pick([1, 1, 2, 3]) }, open);
     const awake = () => tabs.filter((c) => !tabOf(c).asleep);
     const weather = [() => {}, () => {}, network, () => random() < 0.5 && network(), () => new Promise((done) => page.run(undefined, () => setTimeout(done, random() * 9000)))];
@@ -1503,7 +1898,7 @@ test('whatever the connection, the tabs, the reloads and the naps do, every tap 
           server.people.clear();
           made = sure = 0;
         }
-        tabs.push(open());
+        for (let n = pick([1, 1, 2, 3]); n > 0; n--) tabs.push(open());
         story.push('wiped');
       } else if (what < 0.04) {
         const c = pick(awake());
@@ -1511,16 +1906,33 @@ test('whatever the connection, the tabs, the reloads and the naps do, every tap 
         server.refuse = null;
         server.before = (path) => !/forget|me$/.test(path) && before(path);
         server.after = (path) => !/forget|me$/.test(path) && after(path);
-        // A page that has not found out yet who it is cannot know whose taps it has.
+        // A page that has not found out yet who it is cannot know whose taps it has. (Nor can those be told apart that one
+        // has written down that has closed since, as long as they are on their way.)
+        await pass(device.lag);
         const unowned = tabs.reduce((n, other) => n + (knows(other) ? 0 : other.waiting), 0);
         let done = false;
-        for (let i = 0; i < 9 && !done; i++) {
-          void c.forget().then((d) => (done = d));
-          await pass(35_000);
+        const forget = () => void c.forget().then((d) => (done = d));
+        forget();
+        // Meanwhile the others go on, and what is tapped now may be forgotten too, or not.
+        const already = made;
+        for (let n = pick([0, 0, 2, 4]); n > 0; n--) {
+          await pass(pick([0, 20, 100, 300, 600]));
+          const other = pick(awake());
+          const does = random();
+          if (does < 0.6) other.tap(1, 1, 0), made++;
+          else if (does < 0.7) other.leave();
+          else if (does < 0.8 && tabs.length < 4) tabs.push(open());
+          else if (does < 0.9 && other !== c) sleep(other);
+          else for (const asleep of tabs) if (tabOf(asleep).asleep) wake(asleep);
+          assert.ok(server.total <= made, `storm ${storm}: ${server.total} counted of ${made}, forgetting: ${story.join(', ')}`);
         }
-        assert.ok(done, `storm ${storm}: could not forget`);
+        for (let i = 0; i < 9 && !done; i++) {
+          await pass(35_000);
+          if (!done) forget();
+        }
+        assert.ok(done, `storm ${storm}: could not forget: ${story.join(', ')}`);
         Object.assign(server, { before, after, refuse });
-        made = unowned;
+        made += unowned - already;
         sure = 0;
         story.push('forgotten');
       } else if (what < 0.05) {
@@ -1548,17 +1960,22 @@ test('whatever the connection, the tabs, the reloads and the naps do, every tap 
         story.push('awake');
       } else if (what < 0.45) {
         const n = 1 + Math.floor(random() * 6);
-        await taps(pick(awake()), n, Math.floor(random() * 200));
+        const c = pick(awake());
+        await taps(c, n, Math.floor(random() * 200));
+        if (restless && random() < 0.7) c.leave();
         made += n;
         sure += n;
         story.push(`${n} taps`);
       } else if (what < 0.55) {
-        server.before = pick(weather);
+        server.before = pick(restless ? weather.slice(0, -1) : weather);
         server.after = pick(weather);
         server.refuse = random() < 0.15 ? { status: random() < 0.5 ? 503 : 429, retry: 20 } : null;
         server.most = random() < 0.2 ? 3 : Infinity;
         story.push('weather');
-      } else if (what < 0.65 && tabs.length < 4) {
+      } else if (what < 0.58) {
+        void pick(awake()).name(`Ada ${step}`);
+        story.push('name');
+      } else if (what < 0.66 && tabs.length < 4) {
         tabs.push(open());
         story.push('open');
       } else if (what < 0.8 && tabs.length > 1) {
@@ -1575,7 +1992,7 @@ test('whatever the connection, the tabs, the reloads and the naps do, every tap 
         await pass(ms);
         story.push(`${ms} ms`);
       }
-      await pass(device.lag * 2);
+      if (random() < 0.5) await pass(device.lag * 2);
       await settle();
       assert.ok(server.total <= made, `storm ${storm}: ${server.total} counted of ${made}: ${story.join(', ')}`);
       // At no moment does a tab show more than was tapped, or less than before.
@@ -1595,8 +2012,10 @@ test('whatever the connection, the tabs, the reloads and the naps do, every tap 
     sure++;
     await pass(20_000);
     const counted = server.total;
-    const end = { people: server.people.size, counted: counted >= sure && counted <= made, everywhere: [last, ...tabs].every((c) => c.shown === counted), unsent: device.unsent, cookie: device.cookie === device.key };
-    assert.deepEqual(end, { people: 1, counted: true, everywhere: true, unsent: 0, cookie: true }, `storm ${storm}: ${counted} counted of ${sure} to ${made}: ${story.join(', ')}`);
+    const [name] = server.names;
+    const same = [last, ...tabs].every((c) => c.shown === counted && c.me.name === name);
+    const end = { people: server.people.size, counted: counted >= sure && counted <= made, same, unsent: device.unsent, cookie: device.cookie === device.key };
+    assert.deepEqual(end, { people: 1, counted: true, same: true, unsent: 0, cookie: true }, `storm ${storm}: ${counted} counted of ${sure} to ${made}: ${story.join(', ')}`);
     for (const tab of device.tabs) close(tab.count);
     assert.deepEqual(device.broken, [], `storm ${storm}: ${story.join(', ')}`);
   }
