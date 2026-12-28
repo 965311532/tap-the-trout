@@ -1,5 +1,5 @@
 // Water thrown off the trout. Every drop flies, stretches, and rings the pool where it lands.
-import { DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3 } from 'three';
+import { Color, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3, Vector4 } from 'three';
 
 const MANY = 260;
 const GRAVITY = 17;
@@ -9,6 +9,7 @@ export class Drops {
   readonly mesh: InstancedMesh;
   water = -2.4;
   onLand: (x: number, z: number, size: number, speed: number) => void = () => {};
+  private readonly tint = { value: new Vector4() };
   private readonly place = Array.from({ length: MANY }, () => new Vector3());
   private readonly speed = Array.from({ length: MANY }, () => new Vector3());
   private readonly size = new Float32Array(MANY);
@@ -23,6 +24,7 @@ export class Drops {
   constructor() {
     const material = new ShaderMaterial({
       transparent: true,
+      uniforms: { uTint: this.tint },
       vertexShader: `varying vec3 n; varying vec3 v;
         void main() {
           vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
@@ -32,12 +34,13 @@ export class Drops {
           gl_Position = projectionMatrix * p;
         }`,
       // A drop shows the world upside down, with a bright rim and one hard glint.
-      fragmentShader: `varying vec3 n; varying vec3 v;
+      fragmentShader: `varying vec3 n; varying vec3 v; uniform vec4 uTint;
         void main() {
           vec3 N = normalize(n);
           float lean = 1.0 - max(dot(N, normalize(v)), 0.0);
           vec3 c = mix(vec3(0.93, 0.98, 0.97), vec3(0.20, 0.47, 0.52), smoothstep(-0.75, 0.6, N.y + 0.25 * N.x));
           c = mix(c, vec3(0.75, 0.9, 0.92), smoothstep(0.55, 1.0, lean) * 0.8);
+          c = mix(c, uTint.rgb * (0.55 + 0.75 * c.g), uTint.a);
           c += smoothstep(0.93, 0.965, dot(N, normalize(vec3(-0.45, 0.62, 0.64)))) * 1.2;
           gl_FragColor = vec4(c, 0.94);
           #include <colorspace_fragment>
@@ -48,6 +51,12 @@ export class Drops {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
     this.mesh.count = 0;
+  }
+
+  /** Colours what flies off a skin. */
+  dye([colour, much]: [string, number]) {
+    const { r, g, b } = new Color(colour);
+    this.tint.value.set(r, g, b, much);
   }
 
   add(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number) {

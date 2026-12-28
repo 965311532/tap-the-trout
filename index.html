@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Tap the Trout</title>
     <meta name="description" content="A simple game for simple people." />
-    <meta name="theme-color" content="#d3e8e9" />
+    <meta name="theme-color" content="#d4e9ea" />
     <link rel="canonical" href="https://www.tapthetrout.com/" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -16,12 +16,19 @@
     <meta property="og:image" content="https://www.tapthetrout.com/share.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="/comic-mono-bold.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/skin.webp" as="image" type="image/webp" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <button id="water" type="button" aria-label="The trout. Tap it."><canvas id="pool"></canvas></button>
+    <svg hidden>
+      <symbol id="i-fish" viewBox="0 0 24 24"><path d="M2.5 12.2C5 7.4 11.6 5.6 16.6 10.3L21.5 7v10.4l-4.9-3.2C11.600 18.600 5 17 2.500 12.200Z" /><path d="M7.400 10.900v.01" /></symbol>
+      <symbol id="i-cup" viewBox="0 0 24 24"><path d="M7 4h10v5.500a5 5 0 0 1-10 0ZM7 5.500H3.500c0 3.200 1.300 5 3.800 5.300M17 5.500h3.500c0 3.200-1.300 5-3.800 5.300M12 14.500V18M8 20.500c0-1.700 1.600-2.500 4-2.500s4 .8 4 2.500Z" /></symbol>
+    </svg>
+    <button id="water" type="button" aria-label="The trout. Tap it.">
+      <span id="still"><img src="/src/trout/still.webp" alt="" fetchpriority="high" /><img src="/src/trout/still.webp" alt="" /></span>
+      <canvas id="pool"></canvas>
+    </button>
+    <div id="bed"></div>
 
     <header>
       <h1>Tap the trout</h1>
@@ -40,17 +47,31 @@
     </div>
     <p id="spoken" class="unseen" aria-live="polite"></p>
 
-    <button id="open" type="button">Leaderboard</button>
+    <nav>
+      <button id="open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cup" /></svg>Leaderboard</button>
+      <button id="dress" type="button" aria-describedby="next"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-fish" /></svg><span id="next">Skins</span></button>
+    </nav>
+
+    <dialog id="skins" aria-labelledby="skins-title">
+      <div class="sheet">
+        <div class="bar">
+          <h2 id="skins-title" tabindex="-1" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-fish" /></svg>Skins</h2>
+          <button class="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+        <div id="rail"></div>
+      </div>
+    </dialog>
 
     <dialog id="board" aria-labelledby="board-title">
       <div class="sheet">
         <div class="bar">
-          <h2 id="board-title" tabindex="-1" autofocus>Leaderboard</h2>
-          <button id="close" type="button" aria-label="Close">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          <h2 id="board-title" tabindex="-1" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cup" /></svg>Leaderboard</h2>
+          <button id="rename" type="button" aria-label="Change your name" aria-expanded="false" aria-controls="sign">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L15.500 5 19 8.500 8.500 19ZM13 7.500 16.500 11" /></svg>
           </button>
+          <button class="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
         </div>
-        <form id="sign" novalidate>
+        <form id="sign" novalidate hidden>
           <label for="name" id="who">Put your name on it</label>
           <div class="row">
             <input id="name" name="name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" />
@@ -59,11 +80,12 @@
           <p id="problem" role="alert"></p>
         </form>
         <ol id="top"></ol>
+        <button id="nameless" type="button" hidden><span>Put your name on it</span><span id="nameless-count"></span></button>
         <p id="total"></p>
         <details>
           <summary>What is kept about you</summary>
           <p>
-            In this browser: a random key that stands for you, and your latest taps. A cookie has a copy of the key, because
+            In this browser: a random key that stands for you, your latest taps and your skins. A cookie has a copy of the key, because
             some browsers forget everything else after a week. On another device, or after clearing this browser, you start
             from zero.
           </p>

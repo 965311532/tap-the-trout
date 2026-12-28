@@ -10,12 +10,20 @@
   font-display: swap;
 }
 
+@property --part {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 :root {
   --ink: #15323a;
   --soft: #41616a;
   --paper: #f6faf8;
   --line: #15323a24;
   --rose: #b5433f;
+  /* The pool at the bottom of the screen. */
+  --deep: #7aa8ae;
   --edge: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
   color-scheme: light;
   font: 16px/1.45 'Comic Mono', ui-monospace, 'Comic Sans MS', monospace;
@@ -32,7 +40,7 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background: #74a5aa linear-gradient(#d3e8e9, #ebf4f2 48%, #a9cdd0 62%, #74a5aa);
+  background: var(--deep) linear-gradient(#d4e9ea, #e9f3f1 44%, #dbeae9 56%, #a3c5c8 74%, var(--deep));
   -webkit-tap-highlight-color: transparent;
   /* Fast tapping would mark a word and open the copy menu. */
   -webkit-user-select: none;
@@ -100,34 +108,55 @@ svg {
   opacity: 1;
 }
 
-/* Rings on the water until the trout is there. */
-#water::before {
+/* The trout's picture, and its likeness in the water, until the trout itself is there. On a phone held upright these are its
+   place and size (view.ts); elsewhere still.ts puts it there. */
+#still {
+  position: absolute;
+  z-index: -1;
+  left: calc(50% - 3.8vw);
+  top: calc(50% + 8.6dvh);
+  width: 97vw;
+  aspect-ratio: 7.6 / 3.6;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+#still img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: var(--skin, none);
+}
+
+#still img + img {
+  top: 132%;
+  opacity: 0.3;
+  transform: scaleY(-0.9);
+}
+
+@media (min-aspect-ratio: 66 / 100) {
+  #still {
+    visibility: hidden;
+  }
+}
+
+/* Safari colours the strip under its own buttons like whatever is fixed to the bottom of the page and as wide, if that has a
+   colour (a canvas has none), and keeps the last one it found. So the water ends in a plain strip of its own colour. */
+#bed {
+  position: fixed;
+  inset: auto 0 0;
+  height: 12px;
+  background: var(--deep);
+  pointer-events: none;
+}
+
+#bed::before {
   content: '';
   position: absolute;
-  top: 60%;
-  left: 50%;
-  z-index: -1;
-  width: 220px;
-  height: 56px;
-  margin: -28px -110px;
-  border: 2px solid #f6faf8;
-  border-radius: 50%;
-  animation: ring 1.6s ease-out infinite;
-}
-
-#water:has(.ready)::before {
-  animation: none;
-}
-
-@keyframes ring {
-  from {
-    opacity: 0.9;
-    transform: scale(0.1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1);
-  }
+  inset: auto 0 100%;
+  height: 84px;
+  background: linear-gradient(transparent, var(--deep));
 }
 
 /* Safari colours the strip behind the clock like whatever is fixed to the top of the page, a few pixels down. Without
@@ -163,16 +192,22 @@ h1 {
 
 #score {
   position: fixed;
-  inset: max(calc(env(safe-area-inset-top) + 56px), 9.5dvh) 0 auto;
+  inset: max(calc(env(safe-area-inset-top) + 52px), 15dvh) 0 auto;
   text-align: center;
   pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+/* The trout comes up to be seen above a panel, and needs the place. */
+body:has(dialog[open]) :is(#score, nav) {
+  opacity: 0;
 }
 
 #count {
   --n: 1;
   display: block;
   font-weight: 700;
-  font-size: min(clamp(68px, 21vw, 124px), 24dvh, calc((100vw - 36px) / var(--n) / 0.56));
+  font-size: min(clamp(68px, 27vw, 128px), 22dvh, calc((100vw - 36px) / var(--n) / 0.56));
   line-height: 1;
   letter-spacing: -0.02em;
 }
@@ -182,42 +217,70 @@ h1 {
   margin-top: 10px;
   padding: 0 24px;
   color: var(--soft);
+  font-size: 17px;
   text-wrap: balance;
 }
 
-#open {
-  position: fixed;
-  bottom: max(18px, calc(env(safe-area-inset-bottom) + 8px));
-  left: 50%;
-  translate: -50% 0;
-  min-height: 48px;
-  padding: 0 24px;
-  border-radius: 24px;
-  background: var(--paper);
-  font-weight: 700;
-  white-space: nowrap;
+#line svg {
+  width: 1.4em;
+  height: 1.4em;
+  vertical-align: -0.35em;
 }
 
-#open:active,
-form button:active {
+nav {
+  position: fixed;
+  inset: auto 0 max(16px, calc(env(safe-area-inset-bottom) + 8px));
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 10px;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+nav button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 52px;
+  padding: 0 17px 0 14px;
+  border-radius: 26px;
+  background: var(--paper);
+  font-size: min(16px, 4vw);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+/* Fills up on the way to the next skin. */
+#dress {
+  background: linear-gradient(90deg, #f3c9c0 calc(var(--part, 0) * 100%), transparent 0) var(--paper);
+  transition: --part 0.2s;
+}
+
+nav button:active,
+form button:active,
+#rail button:active {
   scale: 0.97;
 }
 
+/* The panels float clear of the edges, so that Safari's strips stay the colour of sky and water. */
 dialog {
-  width: min(440px, 100vw);
+  width: min(440px, 100vw - 16px);
   max-width: none;
-  max-height: min(760px, 88dvh);
+  max-height: min(720px, 88dvh);
   margin: auto;
   padding: 0;
   border: 0;
-  border-radius: 18px;
+  border-radius: 22px;
   background: var(--paper);
   color: inherit;
+  box-shadow: 0 10px 40px #15323a40;
   overscroll-behavior: contain;
 }
 
 dialog::backdrop {
-  background: #15323a66;
+  background: transparent;
 }
 
 dialog[open] {
@@ -229,6 +292,10 @@ dialog[open] {
     opacity: 0;
     transform: translateY(24px);
   }
+}
+
+[hidden] {
+  display: none !important;
 }
 
 /* On a wide window less of the sky is seen, and it is paler. */
@@ -258,13 +325,20 @@ dialog[open] {
 
 @media (max-width: 560px) {
   dialog {
-    margin: auto 0 0;
-    border-radius: 18px 18px 0 0;
+    margin: auto auto max(12px, env(safe-area-inset-bottom));
+    max-height: 64dvh;
+  }
+}
+
+/* Typing leaves little room above the keyboard. */
+@media (max-width: 560px) and (max-height: 480px) {
+  dialog {
+    max-height: calc(100dvh - 24px);
   }
 }
 
 .sheet {
-  padding: 0 20px max(20px, env(safe-area-inset-bottom));
+  padding: 0 20px 14px;
 }
 
 .bar {
@@ -272,7 +346,6 @@ dialog[open] {
   top: 0;
   z-index: 1;
   display: flex;
-  justify-content: space-between;
   align-items: center;
   margin: 0 -20px;
   padding: 10px 8px 8px 20px;
@@ -280,11 +353,25 @@ dialog[open] {
 }
 
 h2 {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
   font-size: 22px;
   outline: none;
 }
 
-#close {
+#rename {
+  color: var(--soft);
+}
+
+#rename svg {
+  width: 20px;
+  height: 20px;
+}
+
+#rename,
+.close {
   display: grid;
   place-items: center;
   width: 48px;
@@ -347,7 +434,7 @@ ol {
 
 li {
   display: grid;
-  grid-template-columns: 2.6em 1fr auto;
+  grid-template-columns: 2.9em 1fr auto;
   gap: 4px 10px;
   align-items: center;
   min-height: 40px;
@@ -355,10 +442,19 @@ li {
 }
 
 li span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--soft);
 }
 
-li span:nth-child(2) {
+li svg {
+  width: 22px;
+  height: 22px;
+  color: var(--rose);
+}
+
+li b {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -375,6 +471,63 @@ li.you {
 
 li.you span:first-child {
   color: inherit;
+}
+
+#nameless {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 6px 0;
+  padding: 0 12px;
+  border: 2px dashed #15323a55;
+  border-radius: 12px;
+  font-weight: 700;
+}
+
+/* ---- Skins ---- */
+#rail {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 2px 0 6px;
+}
+
+#rail button {
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
+  padding-bottom: 5px;
+  border-radius: 14px;
+  background: #e6efee;
+  line-height: 1.25;
+}
+
+#rail canvas {
+  width: 100%;
+  aspect-ratio: 240 / 132;
+  background: #dcecec;
+}
+
+#rail b {
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+#rail small {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+#rail button[aria-pressed='true'] {
+  background: #f3c9c0;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+#rail button:disabled {
+  opacity: 1;
+  cursor: default;
 }
 
 #total {

@@ -1,46 +1,110 @@
 // Tap the trout: puts the pool, the count and the sound together, and decides when the trout moves on or shows off.
+// The page is ready at once with a still picture of the trout, and its taps count. The trout itself follows.
 import { BY, Count, type Say, type Tap } from './count';
 import { device } from './device';
 import { Page } from './page';
+import { SKINS, Wardrobe } from './skins';
 import { Sound } from './sound';
-import { Stage, type Spot } from './stage';
+import type { Spot, Stage } from './stage';
+import { still } from './still';
 import type { Trick } from './trout/motion';
-import { loadSkin } from './trout/trout';
+import finsLarge from './trout/fins.webp';
+import finsSmall from './trout/fins-small.webp';
+import reliefLarge from './trout/relief.webp';
+import reliefSmall from './trout/relief-small.webp';
+import skinLarge from './trout/skin.webp';
+import skinSmall from './trout/skin-small.webp';
 
 const SERVER = import.meta.env.VITE_COUNT ?? 'https://trout-count.gabriele-armento.workers.dev';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** What happens at round numbers. After the last one, every hundred gets a trick and every thousand a dive. */
+/** What happens at other round numbers than those of the skins. Every hundred gets a trick and every thousand a dive. */
 const MILESTONES: Record<number, [string, Trick]> = {
   10: ['Ten. It noticed.', 'hop'],
   50: ['Fifty. It remembers your face.', 'roll'],
-  100: ['One hundred. The trout is impressed.', 'flip'],
-  250: ['Two hundred and fifty. Hydrate.', 'roll'],
-  500: ['Five hundred. Do you have a job?', 'flip'],
-  1000: ['One thousand taps. On a trout.', 'dive'],
-  2500: ['Two thousand five hundred. Tell nobody.', 'dive'],
-  5000: ['Five thousand. The trout loves you.', 'dive'],
-  10000: ['Ten thousand. Go outside.', 'dive'],
 };
 
 const water = document.getElementById('water') as HTMLButtonElement;
 const canvas = document.getElementById('pool') as HTMLCanvasElement;
 const count = new Count(SERVER, device);
-const page = new Page(count, calm);
+const wardrobe = new Wardrobe(device);
+const picture = still(wardrobe.worn);
+const page = new Page(count, wardrobe, calm);
 const sound = new Sound();
-count.onChange = () => page.show();
+sound.skin = wardrobe.worn;
 
-const stage = await loadSkin()
-  .then((skin) => new Stage(canvas, skin, calm))
-  .catch((e) => {
-    page.say('The trout did not make it. Reload the page, or try another browser.', 1e6);
-    throw e;
+// ---- The trout arrives -------------------------------------------------------------------------------------------------
+let stage: Stage | null = null;
+const image = async (url: string) => {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  return image;
+};
+async function arrive() {
+  // A phone shows the trout less than 800 pixels long: half the paint is still more than it can show.
+  const small = innerWidth * Math.min(2, devicePixelRatio) < 1000;
+  const paint = Promise.all((small ? [skinSmall, reliefSmall, finsSmall] : [skinLarge, reliefLarge, finsLarge]).map(image));
+  const [{ Stage }, [skin, relief, fins]] = await Promise.all([import('./stage'), paint]);
+  const made = new Stage(canvas, { skin: skin!, relief: relief!, fins: fins! }, calm);
+  made.onSplash = (power) => sound.splash(power);
+  made.onDrop = (size) => sound.drop(size);
+  made.resize(innerWidth, innerHeight);
+  if (wardrobe.worn) await made.wear(wardrobe.worn).catch(() => {});
+  await made.ready();
+  // A phone may take the drawing away while the page sleeps. Starting over loses nothing.
+  canvas.addEventListener('webglcontextrestored', () => location.reload());
+  stage = made;
+  requestAnimationFrame((now) => {
+    last = now;
+    frame(now);
+    canvas.classList.add('ready');
+    setTimeout(() => {
+      picture.remove();
+      void made.dressable().catch(() => {});
+      // Skins earned before there were any, or on another page.
+      earn();
+    }, 500);
   });
-// A phone may take the drawing away while the page sleeps. Starting over loses nothing.
-canvas.addEventListener('webglcontextrestored', () => location.reload());
-const fit = () => stage.resize(window.innerWidth, window.innerHeight);
-fit();
+}
+// Without it the still picture stays, and can be tapped.
+arrive().catch((e) => console.error(e));
+const fit = () => {
+  stage?.resize(innerWidth, innerHeight);
+  picture.place();
+};
 addEventListener('resize', fit);
+
+// ---- Skins -----------------------------------------------------------------------------------------------------------
+/** Puts on what has just been earned, and makes something of it. */
+function earn(): boolean {
+  if (!stage) return false;
+  const skin = wardrobe.reach(count.shown);
+  if (skin === null) return false;
+  const { at, line } = SKINS[skin]!;
+  page.say(line, 5);
+  page.earned();
+  sound.skin = skin;
+  sound.cheer(at >= 1000 ? 11 : at >= 100 ? 8 : 6);
+  if (!calm) navigator.vibrate?.([12, 60, 12, 60, 24]);
+  stage.perform(at >= 1000 ? 'dive' : at >= 250 ? 'flip' : 'roll');
+  void stage.wear(skin, true).catch(() => {});
+  return true;
+}
+page.onWear = (skin) => {
+  wardrobe.wear(skin);
+  sound.skin = skin;
+  sound.cheer(3);
+  void stage?.wear(skin, true).catch(() => {});
+};
+page.draw = (into) => stage?.portraits(into) ?? Promise.reject(new Error('no trout yet'));
+page.onOpen = (panel) => {
+  if (stage) stage.raise = panel ? stage.above(panel) : 0;
+};
+count.onChange = () => {
+  page.show();
+  earn();
+};
 
 // ---- One tap ------------------------------------------------------------------------------------------------------
 const fingers = new Map<number | string, { slot: number; tap: Tap; at: number }>();
@@ -56,20 +120,20 @@ function when(e: Event) {
 }
 
 function tap(spot: Spot, x: number, y: number, by: number, finger: number | string, at: number) {
-  const slot = stage.tap(spot, x, y);
+  const slot = stage ? stage.tap(spot, x, y) : picture.poke();
   const mine = count.tap(by < 3 ? x - innerWidth / 2 : 0, by < 3 ? y - innerHeight / 2 : 0, by, at);
   fingers.set(finger, { slot, tap: mine, at });
   sound.slap(spot.s, spot.h);
   navigator.vibrate?.(9);
   page.show(true);
 
+  if (!stage || earn()) return;
   const n = count.shown;
   const [text, trick] = MILESTONES[n] ?? (n % 1000 === 0 ? [`${n.toLocaleString('en')}.`, 'dive' as const] : n % 100 === 0 ? ['', n % 200 ? ('roll' as const) : ('flip' as const)] : []);
   if (trick) {
     if (text) page.say(text);
     stage.perform(trick);
     sound.cheer(n % 1000 === 0 ? 11 : n >= 100 ? 7 : 4);
-    if (!calm && n >= 100) navigator.vibrate?.([12, 60, 12, 60, 24]);
     return;
   }
   sinceMove++;
@@ -81,7 +145,7 @@ function lift(finger: number | string, at = performance.now()) {
   if (!held) return;
   fingers.delete(finger);
   held.tap[3] = Math.max(0, Math.round(at - held.at));
-  stage.release(held.slot);
+  stage?.release(held.slot);
   if (held.tap[3] > 350) sound.pop();
 }
 
@@ -90,23 +154,23 @@ function moveOn(least = 0) {
   sinceMove = 0;
   lastMove = performance.now();
   moveAfter = 130 + Math.random() * 150;
-  stage.moveOn(least);
+  stage?.moveOn(least);
 }
 
 water.addEventListener('pointerdown', (e) => {
   if (!e.isTrusted || (e.pointerType === 'mouse' && e.button !== 0)) return;
   sound.wake();
-  stage.lookAt(e.clientX, e.clientY);
+  stage?.lookAt(e.clientX, e.clientY);
   // While it shows off, near enough is good enough: nobody loses a tap to a somersault.
-  const slack = stage.motion.trick ? 150 : e.pointerType === 'touch' ? 22 : 9;
-  const spot = gone || stage.submerged ? null : stage.find(e.clientX, e.clientY, slack);
+  const slack = stage?.motion.trick ? 150 : e.pointerType === 'touch' ? 22 : 9;
+  const spot = gone ? null : stage ? (stage.submerged ? null : stage.find(e.clientX, e.clientY, slack)) : picture.find(e.clientX, e.clientY);
   if (spot) return tap(spot, e.clientX, e.clientY, e.pointerType === 'mouse' ? BY.mouse : e.pointerType === 'pen' ? BY.pen : BY.touch, e.pointerId, when(e));
-  stage.ripple(e.clientX, e.clientY);
+  stage?.ripple(e.clientX, e.clientY);
   sound.miss();
 });
 for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) water.addEventListener(end, (e) => lift(e.pointerId, when(e)));
 water.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse') return;
+  if (e.pointerType !== 'mouse' || !stage) return;
   stage.lookAt(e.clientX, e.clientY);
   water.classList.toggle('over', stage.find(e.clientX, e.clientY, 9) !== null);
 });
@@ -115,9 +179,9 @@ water.addEventListener('contextmenu', (e) => e.preventDefault());
 const anywhere = (): Spot => ({ s: 0.12 + Math.random() * 0.8, h: Math.random() * 1.6 - 0.7 });
 function press(by: number, finger: string, at: number) {
   sound.wake();
-  if (gone || stage.submerged) return;
+  if (gone || stage?.submerged) return;
   const spot = anywhere();
-  const { x, y } = stage.screenOf(spot);
+  const { x, y } = stage?.screenOf(spot) ?? picture.middle();
   tap(spot, x, y, by, finger, at);
 }
 // Space and Enter tap from anywhere on the page, from the very first press; holding a key down does not repeat.
@@ -145,10 +209,10 @@ count.onSay = (say) => {
     // Under the surface and up again somewhere else. Nothing registers meanwhile.
     gone = true;
     page.say('Where did it go?', 2.2);
-    stage.dive();
+    stage?.dive();
     setTimeout(() => (gone = false), 1600);
   } else if (say && say !== lastSay) page.say(say === 'full' ? 'That is all the trout can take today.' : 'The trout is resting. Try again in a while.', 6);
-  stage.motion.tired = say === 'rest' || say === 'full';
+  if (stage) stage.motion.tired = say === 'rest' || say === 'full';
   lastSay = say;
 };
 
@@ -161,8 +225,6 @@ speaker.addEventListener('click', () => {
 });
 heard();
 for (const end of ['pointerup', 'touchend', 'click', 'keyup'] as const) addEventListener(end, () => sound.wake());
-stage.onSplash = (power) => sound.splash(power);
-stage.onDrop = (size) => sound.drop(size);
 addEventListener('pagehide', () => count.leave());
 document.addEventListener('visibilitychange', () => (document.hidden ? count.leave() : count.heard(400)));
 addEventListener('pageshow', (e) => e.persisted && count.heard(400));
@@ -172,14 +234,12 @@ addEventListener('storage', () => count.heard());
 let last = performance.now();
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
-  stage.keepUp((now - last) / 1000);
+  const tempo = page.reading ? Math.min(30, stage!.tempo) : stage!.tempo;
+  // (Pictures never come quite on time.)
+  if (tempo < 60 && now - last < 1000 / tempo - 5) return;
+  const dt = (now - last) / 1000;
+  if (tempo === 60) stage!.keepUp(dt);
   last = now;
-  stage.update(dt);
-  stage.render();
+  stage!.update(Math.min(0.07, Math.max(0.001, dt)));
+  stage!.render();
 }
-requestAnimationFrame((now) => {
-  last = now;
-  frame(now);
-  canvas.classList.add('ready');
-});

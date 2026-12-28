@@ -24,3 +24,6 @@ export const device = ((): Store => {
     return memory();
   }
 })();
+
+/** Where the sound switch is kept. (Not under "trout-…": those are the count's records, cleared when a page opens.) */
+export const QUIET = 'quiet';

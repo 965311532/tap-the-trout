@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Draws the trout as it is when the page opens, on nothing. Opened by still.ts. -->
+<script type="module">
+  import { DirectionalLight, NeutralToneMapping, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+  import { Motion } from '../src/trout/motion.ts';
+  import { createTrout, studio } from '../src/trout/trout.ts';
+  import { DISTANCE, HOME, homeOnScreen, PITCH, STILL, view } from '../src/view.ts';
+
+  const image = async (name) => {
+    const i = new Image();
+    i.src = `/src/trout/${name}.webp`;
+    await i.decode();
+    return i;
+  };
+  const [skin, relief, fins] = await Promise.all(['skin', 'relief', 'fins'].map(image));
+  // As on a phone held upright, the part of the screen around the trout's home, at this many pixels to a point.
+  const [width, height, sharp] = [393, 695, 2];
+  const { aim, tall } = view(width, height);
+  const home = homeOnScreen(width, height);
+  const [w, h] = [STILL.wide * home.unit, STILL.high * home.unit];
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.setSize(Math.round(w * sharp), Math.round(h * sharp), false);
+  const scene = new Scene();
+  scene.environment = studio(renderer);
+  const key = new DirectionalLight('#fff4e6', 2.3);
+  key.position.set(-3.5, 7, 6);
+  const { group, rig } = createTrout({ skin, relief, fins });
+  scene.add(key, group);
+  const motion = new Motion(rig);
+  motion.home.set(HOME, 0, 0);
+  motion.jump();
+  motion.update(1 / 120);
+  group.position.copy(motion.place);
+  group.quaternion.copy(motion.turn);
+  group.scale.copy(motion.scale);
+  const camera = new PerspectiveCamera((2 * Math.atan(tall / 2 / DISTANCE) * 180) / Math.PI, width / height, 1, 90);
+  camera.position.set(0, aim + Math.sin(PITCH) * DISTANCE, Math.cos(PITCH) * DISTANCE);
+  camera.lookAt(0, aim, 0);
+  camera.setViewOffset(width, height, home.x - w / 2, home.y - h / 2, w, h);
+  renderer.render(scene, camera);
+  window.picture = renderer.domElement.toDataURL('image/png');
+</script>
