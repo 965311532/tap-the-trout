@@ -103,11 +103,11 @@ export class Count {
     return Math.max(this.me.count + (this.asleep ? 0 : this.waiting), this.held);
   }
 
-  tap(x: number, y: number, by: number): Tap {
-    const since = this.since();
+  /** `at`: when it landed, on the clock of `since`. The page may get round to it only a little later. */
+  tap(x: number, y: number, by: number, at = this.since()): Tap {
     // The device has slept, or its clock was set. What was tapped before keeps its age.
-    if (Math.abs(this.now() - since - this.began) > MINUTE) this.hand();
-    this.last = Math.max(Math.round(since), this.last + 1);
+    if (Math.abs(this.now() - this.since() - this.began) > MINUTE) this.hand();
+    this.last = Math.max(Math.round(at), this.last + 1);
     const tap: Tap = [this.last, Math.round(x), Math.round(y), -1, by];
     this.taps.push(tap);
     if (this.taps.length > FULL) this.taps.shift();

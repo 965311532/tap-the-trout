@@ -1149,6 +1149,15 @@ test('a second tab takes nothing from a page that is still being tapped', async 
   assert.deepEqual([server.total, a.shown, b.shown], [3, 3, 3]);
 });
 
+test('a tap has the time it landed, however late the page gets round to it, and that time is its own', async () => {
+  const c = open();
+  await pass(3000);
+  const times = [2100, 2100, 2300, 2250, undefined].map((at) => c.tap(1, 1, 0, at)[0]);
+  assert.deepEqual(times, [2100, 2101, 2300, 2301, 3000]);
+  await pass(4000);
+  assert.deepEqual([server.total, c.shown, device.unsent], [5, 5, 0]);
+});
+
 test('a name given in one tab is known in the others, and stays', async () => {
   const [a, b] = [open(), open()];
   await taps(a, 2);

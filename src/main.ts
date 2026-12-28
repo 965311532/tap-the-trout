@@ -49,10 +49,16 @@ let sinceMove = 0;
 let lastMove = performance.now();
 let moveAfter = 170;
 
-function tap(spot: Spot, x: number, y: number, by: number, finger: number | string) {
+/** When a finger landed or left: on a slow phone the page gets round to it later. (Some browsers have another clock for it.) */
+function when(e: Event) {
+  const now = performance.now();
+  return e.timeStamp <= now && e.timeStamp > now - 1000 ? e.timeStamp : now;
+}
+
+function tap(spot: Spot, x: number, y: number, by: number, finger: number | string, at: number) {
   const slot = stage.tap(spot, x, y);
-  const mine = count.tap(by < 3 ? x - innerWidth / 2 : 0, by < 3 ? y - innerHeight / 2 : 0, by);
-  fingers.set(finger, { slot, tap: mine, at: performance.now() });
+  const mine = count.tap(by < 3 ? x - innerWidth / 2 : 0, by < 3 ? y - innerHeight / 2 : 0, by, at);
+  fingers.set(finger, { slot, tap: mine, at });
   sound.slap(spot.s, spot.h);
   navigator.vibrate?.(9);
   page.show(true);
@@ -70,11 +76,11 @@ function tap(spot: Spot, x: number, y: number, by: number, finger: number | stri
   if (sinceMove > moveAfter || (sinceMove > 40 && performance.now() - lastMove > 45_000)) moveOn();
 }
 
-function lift(finger: number | string) {
+function lift(finger: number | string, at = performance.now()) {
   const held = fingers.get(finger);
   if (!held) return;
   fingers.delete(finger);
-  held.tap[3] = Math.round(performance.now() - held.at);
+  held.tap[3] = Math.max(0, Math.round(at - held.at));
   stage.release(held.slot);
   if (held.tap[3] > 350) sound.pop();
 }
@@ -92,11 +98,11 @@ water.addEventListener('pointerdown', (e) => {
   sound.wake();
   stage.lookAt(e.clientX, e.clientY);
   const spot = gone || stage.submerged ? null : stage.find(e.clientX, e.clientY, e.pointerType === 'touch' ? 22 : 9);
-  if (spot) return tap(spot, e.clientX, e.clientY, e.pointerType === 'mouse' ? BY.mouse : e.pointerType === 'pen' ? BY.pen : BY.touch, e.pointerId);
+  if (spot) return tap(spot, e.clientX, e.clientY, e.pointerType === 'mouse' ? BY.mouse : e.pointerType === 'pen' ? BY.pen : BY.touch, e.pointerId, when(e));
   stage.ripple(e.clientX, e.clientY);
   sound.miss();
 });
-for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) water.addEventListener(end, (e) => lift(e.pointerId));
+for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) water.addEventListener(end, (e) => lift(e.pointerId, when(e)));
 water.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
   stage.lookAt(e.clientX, e.clientY);
@@ -105,28 +111,28 @@ water.addEventListener('pointermove', (e) => {
 water.addEventListener('contextmenu', (e) => e.preventDefault());
 
 const anywhere = (): Spot => ({ s: 0.12 + Math.random() * 0.8, h: Math.random() * 1.6 - 0.7 });
-function press(by: number, finger: string) {
+function press(by: number, finger: string, at: number) {
   sound.wake();
   if (gone || stage.submerged) return;
   const spot = anywhere();
   const { x, y } = stage.screenOf(spot);
-  tap(spot, x, y, by, finger);
+  tap(spot, x, y, by, finger, at);
 }
 // Space and Enter tap from anywhere on the page, from the very first press; holding a key down does not repeat.
 const isTap = (e: KeyboardEvent) => (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && !page.reading && (e.target === document.body || e.target === water);
 addEventListener('keydown', (e) => {
   if (!e.isTrusted || !isTap(e)) return;
   e.preventDefault();
-  if (!e.repeat) press(BY.keyboard, e.code);
+  if (!e.repeat) press(BY.keyboard, e.code, when(e));
 });
 addEventListener('keyup', (e) => {
   if (isTap(e)) e.preventDefault();
-  lift(e.code);
+  lift(e.code, when(e));
 });
 // A screen reader, a switch or a voice command clicks without a pointer.
 water.addEventListener('click', (e) => {
   if (!e.isTrusted || e.detail !== 0) return;
-  press(BY.assistive, 'assistive');
+  press(BY.assistive, 'assistive', when(e));
   setTimeout(() => lift('assistive'), 90);
 });
 
