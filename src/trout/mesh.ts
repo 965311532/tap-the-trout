@@ -83,6 +83,8 @@ const GILL_RED = [0.2, 0.03, 0.03] as const;
 
 export function bodyGeometry(): BufferGeometry {
   const b = new Builder();
+  // Both flanks and the rows of each straight column share one measurement. Discard these after the build.
+  const girths = new Map<number, Float32Array>();
   // The columns lean so that one of them runs exactly along the rear edge of the gill cover.
   const lean = (x: number, edgeX: number) => x + (edgeX - EDGE) * (x <= EDGE ? smooth(92, EDGE, x) : 1 - smooth(EDGE, 236, x));
   const edgeAt = (part: number) => {
@@ -124,7 +126,7 @@ export function bodyGeometry(): BufferGeometry {
           const jawBack = 1 - smooth(MOUTH_CORNER + 2, 130, x);
           const jaw = x <= MOUTH_CORNER ? (j >= split ? 1 : 0) : jawBack * smooth(-12, 13, y - lip(x));
           const mid = waist(x);
-          line.push(b.vertex([x, mid + (y - mid) * (1 + (out - 1) * 0.4), zz * out * z], paper(x, turn), WHITE, [station(x), jaw, flap, 0]));
+          line.push(b.vertex([x, mid + (y - mid) * (1 + (out - 1) * 0.4), zz * out * z], paper(x, turn, girths), WHITE, [station(x), jaw, flap, 0]));
         }
         grid.push(line);
       }

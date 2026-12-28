@@ -20,17 +20,17 @@ test('each skin is earned once, at its tap, and put on', () => {
 });
 test('whoever tapped before there were skins gets the best one at once', () => {
   const w = new Wardrobe(memory());
-  assert.equal(w.reach(103), at('Koi'));
+  assert.equal(w.reach(103), at('Lantern'));
   assert.equal(w.reach(103), null);
-  assert.deepEqual([w.next(103)!.skin.name, w.next(103)!.left], ['Tiger', 147]);
+  assert.deepEqual([w.next(103)!.skin.name, w.next(103)!.left], ['Warden', 147]);
 });
 test('they are still there next time, with the one chosen, even if the count is not', () => {
   const store = memory();
   const w = new Wardrobe(store);
   w.reach(600);
-  w.wear(at('Cherry'));
+  w.wear(at('Briar'));
   const later = new Wardrobe(store);
-  assert.deepEqual([later.best, later.worn, later.reach(3)], [at('Abyss'), at('Cherry'), null]);
+  assert.deepEqual([later.best, later.worn, later.reach(3)], [at('Wisp'), at('Briar'), null]);
 });
 test('one that is not earned cannot be worn, nor can nonsense', () => {
   const w = new Wardrobe(memory());
@@ -49,6 +49,29 @@ test('counting leaves the skin and the sound switch alone when a page opens', ()
   // It would go on reporting for ever, and the tests would never end.
   mock.timers.enable({ apis: ['setTimeout'] });
   new Count('https://nowhere.invalid', store, () => 1e12, () => 0);
-  assert.equal(new Wardrobe(store).worn, at('Koi'));
+  assert.equal(new Wardrobe(store).worn, at('Lantern'));
   assert.equal(store.getItem(QUIET), '1');
+});
+test('the preview opens at an earned threshold without changing the saved player or score', async () => {
+  const store = memory();
+  const saved = new Wardrobe(store);
+  saved.reach(103);
+  const before = [...store.map];
+  const browser = { location: { search: '?preview=5000' }, localStorage: store };
+  const old = Object.getOwnPropertyDescriptors(globalThis);
+  try {
+    Object.assign(globalThis, browser);
+    const { device, preview } = await import('../src/device.ts?preview');
+    const tour = new Wardrobe(device);
+    tour.preview(Number(preview));
+    assert.deepEqual([tour.best, tour.worn], [9, 7]);
+    tour.wear(9);
+    device.setItem(QUIET, '1');
+    assert.deepEqual([...store.map], before);
+  } finally {
+    for (const key of Object.keys(browser)) {
+      if (old[key]) Object.defineProperty(globalThis, key, old[key]);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
 });

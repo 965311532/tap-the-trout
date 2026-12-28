@@ -1,5 +1,6 @@
 // Everything you see in the scene: camera, light, trout, pool and drops, and how a tap ripples through all of them.
-import { Color, DirectionalLight, NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Group, type Mesh, type Object3D } from 'three';
+import { Color, DirectionalLight, NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Group, type Object3D } from 'three';
+import type { Night } from './night';
 import { Drops } from './drops';
 import { createSky, haze, Pool } from './pool';
 import { clamp, Motion, type Trick } from './trout/motion';
@@ -26,8 +27,14 @@ export class Stage {
   private readonly camera = new PerspectiveCamera(30, 1, 1, 90);
   private readonly pool: Pool;
   private readonly drops = new Drops();
-  private readonly sky: Mesh;
+  private readonly sky = createSky();
+  private readonly key = new DirectionalLight('#fff4e6', 2.3);
+  private night?: Night;
+  private loading?: Promise<void>;
   private readonly trout: Group;
+  private readonly rig: ReturnType<typeof createTrout>['rig'];
+  private crown?: (skin: number) => void;
+  private gold?: Promise<void>;
   private readonly dressed: ReturnType<typeof createTrout>['dressed'];
   private readonly worn = createWorn();
   /** Once the trout can wear skins. */
@@ -57,12 +64,12 @@ export class Stage {
     this.scene.environment = studio(this.renderer);
     // What a steep ripple mirrors when it looks past everything else.
     this.scene.background = haze;
-    const key = new DirectionalLight('#fff4e6', 2.3);
+    const key = this.key;
     key.position.set(-3.5, 7, 6);
     const { group, rig, dressed } = createTrout(paint);
     this.trout = group;
+    this.rig = rig;
     this.dressed = dressed;
-    this.sky = createSky();
     this.pool = new Pool(4);
     this.scene.add(this.sky, key, group, this.pool.mesh, this.drops.mesh);
     this.motion = new Motion(rig);
@@ -109,14 +116,29 @@ export class Stage {
 
   // ---- What it wears -------------------------------------------------------------------------------------------------
 
+  /** Begin loading a few taps before dusk. A missed download can be retried on the next tap. */
+  dusk() {
+    this.loading ??= import('./night').then(async ({ Night }) => {
+      const night = await Night.load(this.sky, this.key, this.pool, this.motion.calm);
+      const copy = this.sky.clone();
+      copy.material = night.shader;
+      await this.prepare(copy);
+      this.night = night;
+      night.set(this.worn.uSkin.value);
+    }).catch(() => { this.loading = undefined; });
+  }
+
   /** Makes everything ready to be drawn, off the main thread where the browser can: on the screen and in the pool. */
   private async prepare(what: Object3D) {
-    const kinds = [null, this.pool.mesh.getRenderTarget()].map((target) => {
-      this.renderer.setRenderTarget(target);
+    // Three checks the current program of each material. Compiling the reflection too soon
+    // replaces that program while the screen version may still be linking.
+    await this.renderer.compileAsync(what, this.camera, this.scene);
+    this.renderer.setRenderTarget(this.pool.mesh.getRenderTarget());
+    try {
       return this.renderer.compileAsync(what, this.camera, this.scene);
-    });
-    this.renderer.setRenderTarget(null);
-    await Promise.all(kinds);
+    } finally {
+      this.renderer.setRenderTarget(null);
+    }
   }
   ready() {
     return this.prepare(this.scene);
@@ -138,17 +160,28 @@ export class Stage {
 
   /** Puts a skin on: at once, or running from the snout to the tail. */
   async wear(skin: number, slowly = false) {
+    if (skin >= 8) void this.crownReady();
+    if (skin) this.dusk();
     if (skin || this.wardrobe) await this.dressable();
     const { uSkin, uBefore, uSweep } = this.worn;
     uBefore.value = uSkin.value;
     uSkin.value = skin;
+    this.night?.set(skin);
     uSweep.value = slowly && !this.motion.calm ? -0.15 : 2;
     this.drops.dye(SKINS[skin]!.drops);
+  }
+
+  private crownReady() {
+    return this.gold ??= import('./trout/crown').then(({ coronation }) => {
+      this.crown = coronation(this.trout, this.rig);
+      this.crown(this.worn.uSkin.value);
+    }).catch(() => { this.gold = undefined; });
   }
 
   /** Draws the trout in each of these skins (-1: only its shadow) into small pictures. */
   async portraits(into: { skin: number; canvas: HTMLCanvasElement }[]) {
     await this.dressable();
+    if (into.some(({ skin }) => skin >= 8)) await this.crownReady();
     const { renderer, trout, worn, scene } = this;
     const others = [this.sky, this.pool.mesh, this.drops.mesh];
     const { value: skin } = worn.uSkin;
@@ -161,7 +194,7 @@ export class Stage {
     trout.position.set(0, 0, 0);
     trout.scale.set(1, 1, 1);
     trout.rotation.set(0, 0.3, 0);
-    scene.background = new Color('#dcecec');
+    scene.background = new Color(document.documentElement.classList.contains('night') ? '#353e69' : '#dcecec');
     worn.uSweep.value = 2;
     const ratio = renderer.getPixelRatio();
     renderer.setScissorTest(true);
@@ -171,6 +204,7 @@ export class Stage {
       booth.fov = (2 * Math.atan(3.75 / booth.aspect / 30) * 180) / Math.PI;
       booth.updateProjectionMatrix();
       worn.uSkin.value = skin;
+      this.crown?.(skin);
       renderer.setViewport(0, 0, width / ratio, height / ratio);
       renderer.setScissor(0, 0, width / ratio, height / ratio);
       renderer.render(scene, booth);
@@ -308,8 +342,8 @@ export class Stage {
   }
 
   perform(name: Trick) {
-    this.motion.perform(name);
     if (this.motion.calm) return;
+    this.motion.perform(name);
     for (let i = 0; i < 26; i++) this.shed(between(2, 5.5));
   }
 
@@ -361,6 +395,7 @@ export class Stage {
   update(dt: number) {
     const { motion } = this;
     motion.update(dt);
+    this.night?.update(dt, this.camera.aspect, motion.excite);
     // Left alone, it still drips.
     this.drip -= dt * (1 + motion.speed * 14);
     if (this.drip < 0) {
@@ -374,7 +409,7 @@ export class Stage {
     const { uSweep, uHeat, uClock } = this.worn;
     if (uSweep.value < 2) uSweep.value += dt * 1.25;
     uHeat.value = motion.excite;
-    uClock.value = motion.time;
+    uClock.value = motion.calm ? 0 : motion.time;
     if (Math.abs(this.raise - this.raised) > 0.5) {
       this.raised += (this.raise - this.raised) * Math.min(1, dt * 9);
       this.camera.setViewOffset(this.width, this.height, 0, this.raised, this.width, this.height);
@@ -384,6 +419,7 @@ export class Stage {
 
   private pose() {
     const { motion } = this;
+    this.crown?.(this.worn.uSkin.value);
     this.trout.position.copy(motion.place);
     this.trout.quaternion.copy(motion.turn);
     this.trout.scale.copy(motion.scale);

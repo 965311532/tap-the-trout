@@ -14,7 +14,10 @@ function memory(): Store {
   };
 }
 
+// A tour is a separate game for the lifetime of this page, even for an existing player.
+export const preview = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('preview');
 export const device = ((): Store => {
+  if (preview !== null) return memory();
   try {
     // Missing inside some apps, and an error where the site may store nothing, or nothing more: at the latest when it tries.
     localStorage.setItem('trout?', ' '.repeat(10_000));

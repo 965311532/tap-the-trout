@@ -1,7 +1,7 @@
 // Tap the trout: puts the pool, the count and the sound together, and decides when the trout moves on or shows off.
 // The page is ready at once with a still picture of the trout, and its taps count. The trout itself follows.
 import { BY, Count, type Say, type Tap } from './count';
-import { device } from './device';
+import { device, preview } from './device';
 import { Page } from './page';
 import { SKINS, Wardrobe } from './skins';
 import { Sound } from './sound';
@@ -26,8 +26,10 @@ const MILESTONES: Record<number, [string, Trick]> = {
 
 const water = document.getElementById('water') as HTMLButtonElement;
 const canvas = document.getElementById('pool') as HTMLCanvasElement;
-const count = new Count(SERVER, device);
 const wardrobe = new Wardrobe(device);
+// Don't construct Count in the preview: even its constructor reads the player's cookie.
+const count = preview === null ? new Count(SERVER, device) : null;
+if (preview !== null) wardrobe.preview(Number(preview));
 const picture = still(wardrobe.worn);
 const page = new Page(count, wardrobe, calm);
 const sound = new Sound();
@@ -46,22 +48,25 @@ async function arrive() {
   const small = innerWidth * Math.min(2, devicePixelRatio) < 1000;
   const paint = Promise.all((small ? [skinSmall, reliefSmall, finsSmall] : [skinLarge, reliefLarge, finsLarge]).map(image));
   const [{ Stage }, [skin, relief, fins]] = await Promise.all([import('./stage'), paint]);
+  // Give queued taps a turn between the module, the mesh and the shader compiler.
+  await new Promise(requestAnimationFrame);
   const made = new Stage(canvas, { skin: skin!, relief: relief!, fins: fins! }, calm);
   made.onSplash = (power) => sound.splash(power);
   made.onDrop = (size) => sound.drop(size);
   made.resize(innerWidth, innerHeight);
-  if (wardrobe.worn) await made.wear(wardrobe.worn).catch(() => {});
+  await new Promise(requestAnimationFrame);
   await made.ready();
   // A phone may take the drawing away while the page sleeps. Starting over loses nothing.
   canvas.addEventListener('webglcontextrestored', () => location.reload());
   stage = made;
+  if (wardrobe.worn) void made.wear(wardrobe.worn).catch(() => {});
   requestAnimationFrame((now) => {
     last = now;
     frame(now);
     canvas.classList.add('ready');
     setTimeout(() => {
       picture.remove();
-      void made.dressable().catch(() => {});
+      page.hang();
       // Skins earned before there were any, or on another page.
       earn();
     }, 500);
@@ -79,20 +84,28 @@ addEventListener('resize', fit);
 /** Puts on what has just been earned, and makes something of it. */
 function earn(): boolean {
   if (!stage) return false;
+  if (!count || count.shown >= 15) void stage.dressable().catch(() => {});
+  if (!count || count.shown >= 18) stage.dusk();
+  if (!count) return false;
   const skin = wardrobe.reach(count.shown);
   if (skin === null) return false;
+  celebrate(skin);
+  return true;
+}
+function celebrate(skin: number) {
   const { at, line } = SKINS[skin]!;
-  page.say(line, 5);
+  if (count) page.say(line, 5);
   page.earned();
   sound.skin = skin;
-  sound.cheer(at >= 1000 ? 11 : at >= 100 ? 8 : 6);
+  if (skin === 1) sound.bell();
+  else sound.cheer(at >= 1000 ? 11 : at >= 100 ? 8 : 6);
   if (!calm) navigator.vibrate?.([12, 60, 12, 60, 24]);
-  stage.perform(at >= 1000 ? 'dive' : at >= 250 ? 'flip' : 'roll');
-  void stage.wear(skin, true).catch(() => {});
-  return true;
+  stage?.perform(at >= 1000 ? 'dive' : at >= 250 ? 'flip' : 'roll');
+  void stage?.wear(skin, true).catch(() => {});
 }
 page.onWear = (skin) => {
   wardrobe.wear(skin);
+  if (!count) page.show();
   sound.skin = skin;
   sound.cheer(3);
   void stage?.wear(skin, true).catch(() => {});
@@ -101,7 +114,7 @@ page.draw = (into) => stage?.portraits(into) ?? Promise.reject(new Error('no tro
 page.onOpen = (panel) => {
   if (stage) stage.raise = panel ? stage.above(panel) : 0;
 };
-count.onChange = () => {
+if (count) count.onChange = () => {
   page.show();
   earn();
 };
@@ -121,12 +134,14 @@ function when(e: Event) {
 
 function tap(spot: Spot, x: number, y: number, by: number, finger: number | string, at: number) {
   const slot = stage ? stage.tap(spot, x, y) : picture.poke();
-  const mine = count.tap(by < 3 ? x - innerWidth / 2 : 0, by < 3 ? y - innerHeight / 2 : 0, by, at);
+  if (!count) wardrobe.wear((wardrobe.worn + 1) % SKINS.length);
+  const mine: Tap = count?.tap(by < 3 ? x - innerWidth / 2 : 0, by < 3 ? y - innerHeight / 2 : 0, by, at) ?? [at, x, y, -1, by];
   fingers.set(finger, { slot, tap: mine, at });
   sound.slap(spot.s, spot.h);
-  navigator.vibrate?.(9);
+  if (!calm) navigator.vibrate?.(9);
   page.show(true);
 
+  if (!count) return celebrate(wardrobe.worn);
   if (!stage || earn()) return;
   const n = count.shown;
   const [text, trick] = MILESTONES[n] ?? (n % 1000 === 0 ? [`${n.toLocaleString('en')}.`, 'dive' as const] : n % 100 === 0 ? ['', n % 200 ? ('roll' as const) : ('flip' as const)] : []);
@@ -204,7 +219,7 @@ water.addEventListener('click', (e) => {
 
 // ---- What the server says -------------------------------------------------------------------------------------------
 let lastSay: Say | null = null;
-count.onSay = (say) => {
+if (count) count.onSay = (say) => {
   if (say === 'follow') {
     // Under the surface and up again somewhere else. Nothing registers meanwhile.
     gone = true;
@@ -225,10 +240,10 @@ speaker.addEventListener('click', () => {
 });
 heard();
 for (const end of ['pointerup', 'touchend', 'click', 'keyup'] as const) addEventListener(end, () => sound.wake());
-addEventListener('pagehide', () => count.leave());
-document.addEventListener('visibilitychange', () => (document.hidden ? count.leave() : count.heard(400)));
-addEventListener('pageshow', (e) => e.persisted && count.heard(400));
-addEventListener('storage', () => count.heard());
+addEventListener('pagehide', () => count?.leave());
+document.addEventListener('visibilitychange', () => (document.hidden ? count?.leave() : count?.heard(400)));
+addEventListener('pageshow', (e) => e.persisted && count?.heard(400));
+addEventListener('storage', () => count?.heard());
 
 // ---- Time ------------------------------------------------------------------------------------------------------------
 let last = performance.now();

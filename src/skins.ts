@@ -14,15 +14,15 @@ export type Skin = {
 };
 export const SKINS: Skin[] = [
   { name: 'Original', at: 0, line: '', drops: ['#ffffff', 0], still: 'none' },
-  { name: 'Cherry', at: 25, line: 'Twenty-five. You made it blush.', drops: ['#ff9db0', 0.55], still: 'sepia(1) hue-rotate(-55deg) saturate(2.4) brightness(0.95)' },
-  { name: 'Koi', at: 100, line: 'One hundred. It feels fancy now.', drops: ['#ffb27a', 0.45], still: 'sepia(0.7) hue-rotate(-22deg) saturate(2.6) brightness(1.15)' },
-  { name: 'Tiger', at: 250, line: 'Two hundred and fifty. Stripes!', drops: ['#ffa63d', 0.6], still: 'sepia(1) hue-rotate(-14deg) saturate(3.4)' },
-  { name: 'Abyss', at: 500, line: 'Five hundred. It glows. Do you have a job?', drops: ['#22e6ff', 0.75], still: 'brightness(0.22) saturate(0.6) hue-rotate(150deg)' },
-  { name: 'Chrome', at: 1000, line: 'One thousand taps. On a trout.', drops: ['#dfe8ee', 0.8], still: 'grayscale(1) contrast(1.2)' },
-  { name: 'Lava', at: 2500, line: 'Two thousand five hundred. Careful, hot.', drops: ['#ff5a14', 0.95], still: 'brightness(0.28) sepia(1) hue-rotate(-40deg) saturate(3)' },
-  { name: 'Galaxy', at: 5000, line: 'Five thousand. It is full of stars.', drops: ['#b48cff', 0.85], still: 'brightness(0.3) sepia(1) hue-rotate(210deg) saturate(3)' },
-  { name: 'Gold', at: 10_000, line: 'Ten thousand. Solid gold. Go outside.', drops: ['#ffc93a', 0.95], still: 'sepia(1) saturate(3.2) brightness(1.05)' },
-  { name: 'Rainbow', at: 25_000, line: 'A rainbow trout, finally.', drops: ['#ff8ae0', 0.6], still: 'saturate(3) hue-rotate(40deg)' },
+  { name: 'Briar', at: 25, line: 'A bell rings under the lake.', drops: ['#ff9db0', 0.55], still: 'sepia(1) hue-rotate(-55deg) saturate(2.4) brightness(0.95)' },
+  { name: 'Lantern', at: 100, line: 'A window lights up in the drowned keep.', drops: ['#ffb27a', 0.45], still: 'sepia(0.7) hue-rotate(-22deg) saturate(2.6) brightness(1.15)' },
+  { name: 'Warden', at: 250, line: 'They lost a king here.', drops: ['#ffa63d', 0.6], still: 'sepia(1) hue-rotate(-14deg) saturate(3.4)' },
+  { name: 'Wisp', at: 500, line: 'His lanterns are still looking.', drops: ['#22e6ff', 0.75], still: 'brightness(0.22) saturate(0.6) hue-rotate(150deg)' },
+  { name: 'Mail', at: 1000, line: 'You found his armour. Empty.', drops: ['#dfe8ee', 0.8], still: 'grayscale(1) contrast(1.2)' },
+  { name: 'Cinder', at: 2500, line: 'The forge is still hot.', drops: ['#ff5a14', 0.95], still: 'brightness(0.28) sepia(1) hue-rotate(-40deg) saturate(3)' },
+  { name: 'Astral', at: 5000, line: 'The stars remember his shape.', drops: ['#b48cff', 0.85], still: 'brightness(0.3) sepia(1) hue-rotate(210deg) saturate(3)' },
+  { name: 'Crown', at: 10_000, line: 'There’s the crown. Bit small.', drops: ['#ffc93a', 0.95], still: 'sepia(1) saturate(3.2) brightness(1.05)' },
+  { name: 'Monarch', at: 25_000, line: 'Long live the trout.', drops: ['#ff8ae0', 0.6], still: 'saturate(3) hue-rotate(40deg)' },
 ];
 
 const KEPT = 'skin';
@@ -41,6 +41,12 @@ export class Wardrobe {
     } catch {
       // Unreadable: the count earns them again.
     }
+  }
+
+  /** Only on the preview page, whose store lives in memory. */
+  preview(taps: number) {
+    this.best = SKINS.length - 1;
+    this.wear(Math.max(0, SKINS.findLastIndex(({ at }) => at <= taps)));
   }
 
   /** With this many taps: a skin just earned, which the trout puts on, or null. */

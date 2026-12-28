@@ -114,8 +114,12 @@ export function girth(x: number, steps = 96): Float32Array {
 }
 
 /** Texture coordinates of a point of the skin. */
-export function paper(x: number, turn: number): [u: number, v: number] {
-  const g = girth(x);
+export function paper(x: number, turn: number, girths: Map<number, Float32Array>): [u: number, v: number] {
+  let g = girths.get(x);
+  if (!g) {
+    g = girth(x);
+    girths.set(x, g);
+  }
   const f = (turn / Math.PI) * (g.length - 1);
   const i = Math.min(g.length - 2, Math.floor(f));
   return [(x - SNOUT) / (TAIL - SNOUT), g[i]! + (g[i + 1]! - g[i]!) * (f - i)];

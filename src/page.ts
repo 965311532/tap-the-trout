@@ -22,7 +22,8 @@ const colour = (name: string) => COLOURS[[...name].reduce((sum, c) => (sum * 31 
 const who = (name: string) => {
   const b = document.createElement('b');
   b.textContent = name;
-  b.style.color = colour(name);
+  b.style.setProperty('--colour', colour(name));
+  b.style.setProperty('--light', 'color-mix(in srgb, var(--colour) 32%, white)');
   return b;
 };
 const icon = (id: string) => {
@@ -61,15 +62,24 @@ export class Page {
   onOpen: (above: number | null) => void = () => {};
 
   constructor(
-    private readonly model: Count,
+    private readonly model: Count | null,
     private readonly wardrobe: Wardrobe,
     private readonly calm: boolean,
   ) {
-    $('open').addEventListener('click', () => this.open());
+    if (model) $('open').addEventListener('click', () => this.open());
+    else {
+      document.querySelector('h1')!.textContent = 'Preview · tap to advance';
+      $('open').textContent = 'Play for real';
+      $('open').addEventListener('click', () => location.assign('/'));
+    }
     $('dress').addEventListener('click', () => this.wardrobeOpen());
     for (const panel of [this.board, this.skins]) {
       panel.querySelector('.close')!.addEventListener('click', () => panel.close());
-      panel.addEventListener('click', (e) => e.target === panel && panel.close());
+      panel.addEventListener('click', (e) => {
+        if (e.target !== panel) return;
+        const { left, right, top, bottom } = panel.getBoundingClientRect();
+        if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) panel.close();
+      });
       panel.addEventListener('close', () => {
         clearInterval(this.refresh);
         this.onOpen(null);
@@ -83,6 +93,18 @@ export class Page {
       void this.sign();
     });
     this.name.addEventListener('input', () => (this.problem.textContent = ''));
+    // On Safari a keyboard shrinks only the visible part of the window. Keep the form inside it.
+    const viewport = window.visualViewport;
+    if (viewport) {
+      const fit = () => {
+        const typing = this.board.open && !this.sheet.hidden && viewport.scale === 1;
+        const hidden = typing ? Math.max(0, innerHeight - viewport.height - viewport.offsetTop) : 0;
+        this.board.style.setProperty('--keyboard', `${hidden}px`);
+        this.board.style.setProperty('--visible', typing ? `${viewport.height}px` : '100dvh');
+      };
+      for (const event of ['resize', 'scroll']) viewport.addEventListener(event, fit);
+      this.name.addEventListener('focus', fit);
+    }
     const forget = $<HTMLButtonElement>('forget');
     forget.addEventListener('click', async () => {
       if (!forget.dataset.sure) {
@@ -91,7 +113,7 @@ export class Page {
         return;
       }
       forget.disabled = true;
-      const done = await model.forget();
+      const done = await model?.forget();
       if (done) {
         wardrobe.forget();
         this.onWear(0);
@@ -116,7 +138,7 @@ export class Page {
   }
 
   show(tapped = false) {
-    const n = this.model.shown;
+    const n = this.model?.shown ?? SKINS[this.wardrobe.worn]!.at;
     const text = figure(n);
     if (this.count.textContent !== text) {
       this.count.textContent = text;
@@ -138,6 +160,7 @@ export class Page {
   }
 
   private standing(n: number): (string | Node)[] {
+    if (!this.model) return [SKINS[this.wardrobe.worn]!.line || 'Try every skin. Nothing counts here.'];
     const { ahead, rank, name } = this.model.me;
     if (!n) return ['A simple game for simple people.'];
     if (!this.model.online) return ['No connection. Your taps are safe here.'];
@@ -179,7 +202,7 @@ export class Page {
     $('rename').setAttribute('aria-expanded', String(yes));
     this.problem.textContent = '';
     if (!yes) return;
-    this.name.value = this.model.me.name ?? '';
+    this.name.value = this.model?.me.name ?? '';
     this.name.focus();
     this.name.select();
   }
@@ -192,9 +215,11 @@ export class Page {
   }
 
   /** One tile for each: the trout in it, or its shadow until it is earned. */
-  private hang() {
+  hang() {
+    if (!this.skins.open) return;
     const { best, worn } = this.wardrobe;
-    const next = this.wardrobe.next(this.model.shown);
+    $('legend').textContent = SKINS[worn]!.line;
+    const next = this.wardrobe.next(this.model?.shown ?? 0);
     const pictures: { skin: number; canvas: HTMLCanvasElement }[] = [];
     const tiles = SKINS.map(({ name, at }, i) => {
       const tile = Object.assign(document.createElement('button'), { type: 'button', disabled: i > best });
@@ -207,6 +232,7 @@ export class Page {
       tile.setAttribute('aria-pressed', String(i === worn));
       tile.addEventListener('click', () => {
         this.onWear(i);
+        $('legend').textContent = SKINS[i]!.line;
         for (const [k, other] of tiles.entries()) {
           other.setAttribute('aria-pressed', String(k === i));
           if (k <= best) other.querySelector('small')!.textContent = k === i ? 'on' : '\u00a0';
@@ -221,6 +247,7 @@ export class Page {
   // ---- Leaderboard ---------------------------------------------------------------------------------------------------
 
   private async sign() {
+    if (!this.model) return;
     const name = this.name.value.trim();
     const send = $('sign').querySelector('button')!;
     send.disabled = true;
@@ -250,6 +277,7 @@ export class Page {
   }
 
   private async fill(): Promise<void> {
+    if (!this.model) return;
     const { name } = this.model.me;
     $('who').textContent = name ? 'Your name' : 'Put your name on it';
     this.sheet.querySelector('button')!.textContent = name ? 'Change' : 'Add me';
