@@ -146,6 +146,6 @@ export class Page {
     });
     if (me.name && !mine && me.rank) rows.push(this.row(me.rank, me.name, this.model.shown, true));
     this.top.replaceChildren(...rows);
-    $('total').textContent = board.top.length ? `${taps(board.taps)} so far, by ${figure(board.players)} ${board.players === 1 ? 'person' : 'people'}.` : 'Nobody yet. It could be you.';
+    $('total').textContent = rows.length ? `${taps(board.taps)} so far, by ${figure(board.players)} ${board.players === 1 ? 'person' : 'people'}.` : 'Nobody yet. It could be you.';
   }
 }
