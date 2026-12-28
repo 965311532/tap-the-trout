@@ -206,7 +206,7 @@ export class Stage {
   dive() {
     this.motion.perform('dive', true);
     this.onceUnder = () => {
-      this.moveOn(110);
+      this.moveOn(140);
       this.motion.jump();
     };
   }

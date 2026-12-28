@@ -196,6 +196,24 @@ dialog[open] {
   }
 }
 
+/* A phone on its side: the number moves to the corner, out of the trout's way. */
+@media (max-height: 480px) and (min-aspect-ratio: 4 / 3) {
+  #score {
+    inset: max(calc(env(safe-area-inset-top) + 58px), 15dvh) auto auto var(--edge);
+    width: 23vw;
+    text-align: left;
+  }
+
+  #count {
+    font-size: min(56px, calc(23vw / var(--n) / 0.56));
+  }
+
+  #line {
+    padding: 0;
+    font-size: 14px;
+  }
+}
+
 @media (max-width: 560px) {
   dialog {
     margin: auto 0 0;
@@ -255,8 +273,7 @@ input::placeholder {
   opacity: 0.8;
 }
 
-form button,
-#top button {
+form button {
   min-height: 48px;
   padding: 0 18px;
   border-radius: 12px;
@@ -285,7 +302,7 @@ ol {
 
 li {
   display: grid;
-  grid-template-columns: 2.6em 1fr auto auto;
+  grid-template-columns: 2.6em 1fr auto;
   gap: 4px 10px;
   align-items: center;
   min-height: 40px;

@@ -50,6 +50,8 @@ export class Count {
   private saving = false;
   /** What is shown never drops while the server is only making up its mind. */
   private held = 0;
+  /** The trout has had enough for now: taps move it, not the number. */
+  private asleep = false;
 
   constructor(
     private readonly server: string,
@@ -104,7 +106,7 @@ export class Count {
   }
 
   get shown() {
-    return Math.max(this.me.count + this.waiting, this.held);
+    return Math.max(this.me.count + (this.asleep ? 0 : this.waiting), this.held);
   }
 
   tap(x: number, y: number, by: number): Tap {
@@ -171,7 +173,8 @@ export class Count {
         wait = this.every;
       } else if (answer.status === 429 || answer.status === 503) {
         const { retry } = (await answer.json().catch(() => ({}))) as { retry?: number };
-        wait = Math.min(3600, Math.max(5, retry ?? 30)) * 1000;
+        // Not everybody at the same moment.
+        wait = Math.min(3600, Math.max(5, retry ?? 30)) * (1000 + 300 * Math.random());
         this.online = answer.status === 429;
       } else if (answer.status === 401) {
         // The key means nothing to the server any more: start over with what is still unsent.
@@ -201,6 +204,7 @@ export class Count {
     this.me = { key: r.key ?? this.me.key, count: r.count, rank: r.rank, name: r.named ? this.me.name : null, ahead: r.ahead };
     this.every = Math.max(2000, r.every);
     this.held = r.say === 'follow' ? before : 0;
+    this.asleep = r.say === 'rest' || r.say === 'full';
     this.write(ME, this.me);
     this.onSay(r.say ?? null);
   }
@@ -243,10 +247,5 @@ export class Count {
 
   async board(): Promise<{ top: [string, number][]; players: number; taps: number } | null> {
     return fetch(`${this.server}/board`, { signal: AbortSignal.timeout(10_000) }).then((a) => (a.ok ? a.json() : null), () => null);
-  }
-
-  async owner(secret: string, body: { do: 'list' | 'remove' | 'restore'; name?: string }): Promise<unknown> {
-    const answer = await fetch(`${this.server}/owner`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'text/plain', authorization: `Bearer ${secret}` } });
-    return answer.ok ? answer.json() : null;
   }
 }

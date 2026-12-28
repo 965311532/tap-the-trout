@@ -258,6 +258,17 @@ for (let tx = 0; tx < W; tx++) {
       rise -= 0.12 * pore;
     }
 
+    // Where the scales give way to the tail, the skin already has the colour and the rays of the fin.
+    const end = x < 620 ? 0 : smooth(TAIL - 34, TAIL - 9, x + tailArc(y) + 16 * (noise(y / 2.9, x / 9) - 0.5));
+    if (end) {
+      const ray = ((162 + (y - 162) / (1 + 0.012 * (x - 640)) - 133) / 58) * 19;
+      const bone = 1 - smooth(0.05, 0.25, Math.abs((((ray % 1) + 1.5) % 1) - 0.5));
+      const [fx, fy] = [Math.max(x + 14, 690), y + (y - 162) * 0.2];
+      tint(at(sheet[0]!, fx, fy) * 0.97, at(sheet[1]!, fx, fy) * 0.92, at(sheet[2]!, fx, fy) * 0.8, end);
+      shade(mix(1, mix(1.02, 0.92, bone), end));
+      rise += 0.08 * bone * end;
+    }
+
     // The head's plates and lines.
     let clear = Math.min(1, smooth(1.4, 3.2, Math.abs(gill)));
     if (x < 180) {
@@ -335,7 +346,9 @@ FINS.forEach((fin, n) => {
     for (let px = 0; px < FW; px++) {
       const a = (px + 0.5) / FW;
       const [x, y] = [mix(x0, x1, Math.min(0.955, a)), mix(y0, y1, Math.min(0.955, a))];
-      for (let k = 0; k < 3; k++) c[k] = at(sheet[k]!, x, y);
+      // The drawing has a pale seam where the tail begins; the colour from just behind it is used there.
+      const past = fin.name === 'tail' ? Math.max(0, 0.27 - a) : 0;
+      for (let k = 0; k < 3; k++) c[k] = at(sheet[k]!, x + (x1 - x0) * past, y + (y1 - y0) * past);
       if (fin.name === 'dorsal' || fin.name === 'adipose') tint(0.6, 0.52, 0.3, 0.38);
       vivid(1.08);
       // Rays fork halfway out.

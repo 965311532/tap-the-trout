@@ -26,20 +26,11 @@ export class Page {
   private said = { text: '', until: 0 };
   private refresh = 0;
   private speak = 0;
-  private secret: string | null = null;
 
   constructor(
     private readonly model: Count,
     private readonly calm: boolean,
   ) {
-    // Gabriele's private link carries a key after the #. It stays in this tab and leaves the address bar at once.
-    const key = /^#owner=(.+)$/.exec(location.hash)?.[1];
-    if (key) {
-      sessionStorage.setItem('trout-owner', key);
-      history.replaceState(null, '', location.pathname);
-    }
-    this.secret = sessionStorage.getItem('trout-owner');
-
     $('open').addEventListener('click', () => this.open());
     $('close').addEventListener('click', () => this.dialog.close());
     this.dialog.addEventListener('click', (e) => e.target === this.dialog && this.dialog.close());
@@ -142,7 +133,6 @@ export class Page {
     const { me } = this.model;
     $('who').textContent = me.name ? `You are ${me.name}. Another name?` : 'Put your name on it';
     $('sign').querySelector('button')!.textContent = me.name ? 'Change' : 'Add me';
-    if (this.secret) return this.fillForOwner(this.secret);
     const board = await this.model.board();
     if (!board) {
       $('total').textContent = 'The pond is not answering right now.';
@@ -157,30 +147,5 @@ export class Page {
     if (me.name && !mine && me.rank) rows.push(this.row(me.rank, me.name, this.model.shown, true));
     this.top.replaceChildren(...rows);
     $('total').textContent = board.top.length ? `${taps(board.taps)} so far, by ${figure(board.players)} ${board.players === 1 ? 'person' : 'people'}.` : 'Nobody yet. It could be you.';
-  }
-
-  /** The same list with a way to take a name off it, or to put it back. */
-  private async fillForOwner(secret: string): Promise<void> {
-    type Entry = { name: string; count: number; today: number; removed: boolean; suspected: boolean };
-    const answer = (await this.model.owner(secret, { do: 'list' })) as { list?: Entry[] } | null;
-    if (!answer?.list) {
-      sessionStorage.removeItem('trout-owner');
-      this.secret = null;
-      return this.fill();
-    }
-    this.top.replaceChildren(
-      ...answer.list.map((e, i) => {
-        const li = this.row(i + 1, e.suspected ? `${e.name} (machine?)` : e.name, e.count, false);
-        const act = Object.assign(document.createElement('button'), { type: 'button', textContent: e.removed ? 'Restore' : 'Remove' });
-        act.addEventListener('click', async () => {
-          act.disabled = true;
-          await this.model.owner(secret, { do: e.removed ? 'restore' : 'remove', name: e.name });
-          await this.fill();
-        });
-        li.append(act);
-        return li;
-      }),
-    );
-    $('total').textContent = 'Owner view: a removed name leaves the board for good, until you restore it.';
   }
 }
