@@ -32,8 +32,12 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background: linear-gradient(#cfe2e4, #ebf4f2 48%, #a9cdd0 62%, #6fa6ab);
+  background: #6fa6ab linear-gradient(#cfe2e4, #ebf4f2 48%, #a9cdd0 62%, #6fa6ab);
   -webkit-tap-highlight-color: transparent;
+  /* Fast tapping would mark a word and open the copy menu. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 button,
@@ -73,9 +77,6 @@ svg {
   height: 100%;
   cursor: default;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 
 #water.over {
@@ -291,6 +292,8 @@ form {
 }
 
 input {
+  -webkit-user-select: text;
+  user-select: text;
   flex: 1;
   min-width: 0;
   height: 48px;
