@@ -1,7 +1,7 @@
 // Your count. The server decides it; this page only reports taps, keeps the unsent ones safe on the device, and shows
 // the last answer plus what is still on its way.
 
-/** ms since this visit began, x and y from the middle of the window, ms held (-1 unknown), and by what: see BY. */
+/** ms since the page opened, x and y from the middle of the window, ms held (-1 unknown), and by what: see BY. */
 export type Tap = [t: number, x: number, y: number, hold: number, by: number];
 export const BY = { touch: 0, mouse: 1, pen: 2, keyboard: 3, assistive: 4 } as const;
 
@@ -17,7 +17,7 @@ export interface Me {
 interface Batch {
   run: string;
   seq: number;
-  /** When the visit began, on the device's clock. */
+  /** When the page opened, on the device's clock. */
   began: number;
   taps: Tap[];
   /** It may have been sent already, so it stays as it is. Whoever sends it again, it counts once. */
@@ -46,7 +46,6 @@ export class Count {
   onSay: (say: Say | null) => void = () => {};
   /** This visit. Whoever knows it can ask for the key, so it is as random as one. */
   private readonly run = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => 'abcdefghijklmnopqrstuvwxyz234567'[n & 31]).join('');
-  private readonly began: number;
   private readonly boxes: Batch[] = [];
   private seq = 0;
   private every = 6000;
@@ -65,8 +64,9 @@ export class Count {
     private readonly server: string,
     private readonly store: Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>,
     private readonly now: () => number = () => Date.now(),
+    /** Since the page opened. The device's clock may be set while it is open; this one never jumps. */
+    private readonly since: () => number = () => performance.now(),
   ) {
-    this.began = now();
     this.me = this.read(ME) ?? nobody();
     // Taps a former visit got no answer for.
     const names = Array.from({ length: store.length }, (_, i) => store.key(i)!).filter((k) => k?.startsWith(BOX));
@@ -140,10 +140,10 @@ export class Count {
   }
 
   tap(x: number, y: number, by: number): Tap {
-    const tap: Tap = [Math.max(0, Math.round(this.now() - this.began)), Math.round(x), Math.round(y), -1, by];
+    const tap: Tap = [Math.round(this.since()), Math.round(x), Math.round(y), -1, by];
     let box = this.boxes.at(-1);
     if (!box || box.sealed || box.run !== this.run || box.taps.length >= MOST) {
-      box = { run: this.run, seq: ++this.seq, began: this.began, taps: [] };
+      box = { run: this.run, seq: ++this.seq, began: this.now() - this.since(), taps: [] };
       this.boxes.push(box);
       if (this.boxes.length > FULL_BOXES) this.boxes.shift();
     }
@@ -196,9 +196,10 @@ export class Count {
     const me = this.read<Me>(ME);
     // Another tab may have been given the key first.
     if (!this.me.key && me?.key) this.me = me;
+    const now = Math.max(Math.round(box.run === this.run ? this.since() : this.now() - box.began), box.taps.at(-1)![0]);
     let wait = this.every;
     try {
-      const answer = await this.post('/tap', { key: this.me.key, run: box.run, seq: box.seq, now: Math.round(this.now() - box.began), taps: box.taps }, leaving);
+      const answer = await this.post('/tap', { key: this.me.key, run: box.run, seq: box.seq, now, taps: box.taps }, leaving);
       this.online = true;
       if (answer.ok) {
         const r = (await answer.json()) as Reply;

@@ -46,7 +46,11 @@ class Server {
 
 let store: Store;
 let server: Server;
-const open = () => new Count('https://count', store as never);
+let jump = 0;
+const open = () => {
+  const start = Date.now();
+  return new Count('https://count', store as never, () => Date.now() + jump, () => Date.now() - start);
+};
 const taps = (c: Count, n: number) => {
   for (let i = 0; i < n; i++) {
     c.tap(10 + i, 5, 0);
@@ -64,6 +68,7 @@ const pass = async (ms: number) => {
 beforeEach(() => {
   mock.timers.reset();
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_800_000_000_000 });
+  jump = 0;
   store = new Store();
   server = new Server();
   globalThis.fetch = server.fetch as never;
@@ -132,6 +137,21 @@ test('taps made just before a reload are there at once, and count once', async (
   await pass(60_000);
   assert.equal(server.count, 11);
   assert.equal(b.shown, 11);
+});
+
+test('setting the device\'s clock changes nothing', async () => {
+  const c = open();
+  taps(c, 3);
+  jump = 3_600_000;
+  taps(c, 3);
+  await pass(4000);
+  jump = -3_600_000;
+  taps(c, 3);
+  await pass(30_000);
+  assert.equal(server.count, 9);
+  const times = server.bodies.flatMap((b) => b.taps.map((t) => t[0]!));
+  assert.deepEqual(times, times.toSorted((a, b) => a - b));
+  assert.ok(times.at(-1)! < 10_000 && server.bodies.every((b) => b.taps.at(-1)![0]! <= b.now));
 });
 
 test('a full server is left alone for as long as it asks', async () => {
