@@ -7,7 +7,7 @@ count stays with your browser, and a name puts you on the leaderboard.
 
 ```sh
 npm install
-npm run dev      # the page, against the real counting server unless VITE_COUNT names another
+npm run dev      # the page; taps count only on a server named by VITE_COUNT, the real one answers the real site alone
 npm run build    # types, tests and the finished page in dist/
 ```
 

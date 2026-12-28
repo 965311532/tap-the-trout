@@ -40,18 +40,6 @@ body {
   -webkit-touch-callout: none;
 }
 
-/* An iPhone colours its bars after the page itself and whatever is fixed to its edge: water below, sky above. */
-@supports (-webkit-touch-callout: none) {
-  body::after {
-    content: '';
-    position: fixed;
-    inset: 0 0 auto;
-    height: 4px;
-    background: #d3e8e9;
-    pointer-events: none;
-  }
-}
-
 button,
 input {
   font: inherit;
@@ -142,9 +130,12 @@ svg {
   }
 }
 
+/* Safari colours the strip behind the clock like whatever is fixed to the top of the page, a few pixels down. Without
+   this breath of sky it would take the page's own colour, and that is the water's. */
 header {
   position: fixed;
   inset: 0 0 auto;
+  background: linear-gradient(var(--sky, #d4e9ea) 8px, transparent 40px);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -237,6 +228,13 @@ dialog[open] {
   from {
     opacity: 0;
     transform: translateY(24px);
+  }
+}
+
+/* On a wide window less of the sky is seen, and it is paler. */
+@media (min-aspect-ratio: 1) {
+  header {
+    --sky: #e8f4f2;
   }
 }
 
