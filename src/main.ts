@@ -97,7 +97,9 @@ water.addEventListener('pointerdown', (e) => {
   if (!e.isTrusted || (e.pointerType === 'mouse' && e.button !== 0)) return;
   sound.wake();
   stage.lookAt(e.clientX, e.clientY);
-  const spot = gone || stage.submerged ? null : stage.find(e.clientX, e.clientY, e.pointerType === 'touch' ? 22 : 9);
+  // While it shows off, near enough is good enough: nobody loses a tap to a somersault.
+  const slack = stage.motion.trick ? 150 : e.pointerType === 'touch' ? 22 : 9;
+  const spot = gone || stage.submerged ? null : stage.find(e.clientX, e.clientY, slack);
   if (spot) return tap(spot, e.clientX, e.clientY, e.pointerType === 'mouse' ? BY.mouse : e.pointerType === 'pen' ? BY.pen : BY.touch, e.pointerId, when(e));
   stage.ripple(e.clientX, e.clientY);
   sound.miss();
