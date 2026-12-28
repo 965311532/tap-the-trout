@@ -1,6 +1,23 @@
 // How each skin looks (what it is called and takes: ../skins.ts). Painted on the graphics card over the trout's own spots and
 // scales, so a skin is a few lines and no picture. The page fetches this file once the trout is there.
 // Numbers are the places in SKINS.
+import { Data3DTexture, LinearFilter, RedFormat, RepeatWrapping } from 'three';
+
+// Sample the same little volume of noise across the body and fins. The GPU blends its
+// eight nearest points instead of recalculating all eight at each scale of the pattern.
+const size = 32;
+const field = new Uint8Array(size ** 3);
+let seed = 193;
+for (let i = 0; i < field.length; i++) {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  field[i] = seed >>> 24;
+}
+export const noise = new Data3DTexture(field, size, size, size);
+noise.format = RedFormat;
+noise.wrapS = noise.wrapT = noise.wrapR = RepeatWrapping;
+noise.minFilter = noise.magFilter = LinearFilter;
+noise.needsUpdate = true;
+
 export const DRESS = /* glsl */ `
 uniform int uSkin;
 uniform int uBefore;
@@ -10,11 +27,10 @@ uniform float uClock;
 varying vec3 vRest;
 
 float hash31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+uniform highp sampler3D uNoise;
 float cloud(vec3 x) {
-  vec3 i = floor(x), f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash31(i), hash31(i + vec3(1, 0, 0)), f.x), mix(hash31(i + vec3(0, 1, 0)), hash31(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(hash31(i + vec3(0, 0, 1)), hash31(i + vec3(1, 0, 1)), f.x), mix(hash31(i + vec3(0, 1, 1)), hash31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  vec3 f = fract(x);
+  return texture(uNoise, (floor(x) + f * f * (3.0 - 2.0 * f) + 0.5) / ${size}.0).r;
 }
 float clouds(vec3 p) { return cloud(p) * 0.55 + cloud(p * 2.1 + 9.0) * 0.3 + cloud(p * 4.3 + 21.0) * 0.15; }
 /** Distance to the nearest crack between cells. */
