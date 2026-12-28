@@ -66,8 +66,13 @@ class Device {
    *  when it wakes: its own timers and answers, or hear what the others have written. */
   early = false;
   hasty = false;
-  /** How many characters there is room for. */
+  /** How many characters there is room for. A full browser still takes what is no longer than what it replaces. */
   room = Infinity;
+  /** From now on, not one more. */
+  fill() {
+    this.room = this.size(this.map);
+  }
+  private size = (of: Map<string, string>) => [...of].reduce((n, [name, value]) => n + name.length + value.length, 0);
   /** How often something was written. */
   writes = 0;
   /** Which tab writes a record, whose taps are in it, and which records are final. Whoever breaks that is noted here, and
@@ -85,8 +90,8 @@ class Device {
     const put = (into: Map<string, string>, k: string, v: string | null) => (v === null ? into.delete(k) : into.set(k, v));
     const write = (k: string, v: string | null) => {
       if (tab.gone || (copy.get(k) ?? null) === v) return;
-      const size = [...copy].reduce((n, [name, value]) => n + (name === k ? 0 : name.length + value.length), k.length);
-      if (v !== null && size + v.length > this.room) throw new DOMException('full', 'QuotaExceededError');
+      const more = v === null ? 0 : v.length - (copy.get(k)?.length ?? -k.length);
+      if (more > 0 && this.size(copy) + more > this.room) throw new DOMException('full', 'QuotaExceededError');
       this.writes++;
       if (v !== null && k.startsWith('trout-')) {
         const { key, final } = JSON.parse(v);
@@ -880,7 +885,7 @@ test('a device that is full stops nothing', async () => {
   const c = open();
   await taps(c, 3);
   await pass(8000);
-  device.room = 0;
+  device.fill();
   await taps(c, 3);
   await pass(1000);
   c.leave();
@@ -896,6 +901,26 @@ test('a device that is full stops nothing', async () => {
   close(c);
   const next = open();
   assert.deepEqual([next.shown, next.me.name], [9, 'Ada']);
+});
+
+test('nor does it keep a page that never found room from counting after a long sleep, or from forgetting', async () => {
+  await taps(open(), 3);
+  await pass(8000);
+  device.fill();
+  const c = open();
+  await taps(c, 3);
+  await pass(8000);
+  jump += 25 * HOUR;
+  await taps(c, 3);
+  await pass(8000);
+  assert.deepEqual([server.total, c.shown], [9, 9]);
+  const was = device.key;
+  assert.equal(await forget(c), true);
+  await taps(c, 2);
+  await pass(8000);
+  assert.deepEqual([server.total, c.shown, c.online], [2, 2, true]);
+  assert.notEqual(device.key, was);
+  assert.equal(device.cookie, device.key);
 });
 
 // ---- One browser, one person ------------------------------------------------------------------------------------------

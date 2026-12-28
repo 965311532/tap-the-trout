@@ -414,9 +414,10 @@ export class Count {
     return room;
   }
 
-  /** What was tapped so far goes into a final record, for whoever finds it, and this page goes on as another page load. */
+  /** What was tapped so far goes into a final record, for whoever finds it, and this page goes on as another page load.
+   *  (Where there is no room for that, it keeps its taps, if it has any.) */
   private hand() {
-    if (this.keep(true)) this.afresh();
+    if (this.keep(true) || !this.taps.length) this.afresh();
     this.look();
   }
 

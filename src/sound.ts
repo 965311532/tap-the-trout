@@ -33,7 +33,8 @@ export class Sound {
   wake() {
     if (this.quiet) return;
     if (!this.context) this.start();
-    if (this.context!.state !== 'running') void this.context!.resume();
+    // (Without a loudspeaker it does not wake.)
+    if (this.context!.state !== 'running') this.context!.resume().catch(() => {});
   }
 
   private start() {
