@@ -99,6 +99,36 @@ svg {
   opacity: 1;
 }
 
+/* Rings on the water until the trout is there. */
+#water::before {
+  content: '';
+  position: absolute;
+  top: 60%;
+  left: 50%;
+  z-index: -1;
+  width: 220px;
+  height: 56px;
+  margin: -28px -110px;
+  border: 2px solid #f6faf8;
+  border-radius: 50%;
+  animation: ring 1.6s ease-out infinite;
+}
+
+#water:has(.ready)::before {
+  animation: none;
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
 header {
   position: fixed;
   inset: 0 0 auto;
