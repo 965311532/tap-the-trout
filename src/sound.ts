@@ -9,7 +9,7 @@ export class Sound {
   private out!: AudioNode;
   private noise!: AudioBuffer;
   private streak = 0;
-  private last = 0;
+  private last = -1;
 
   constructor() {
     this.quiet = localStorage.getItem(MUTED) === '1';
@@ -22,7 +22,10 @@ export class Sound {
     return this.quiet;
   }
 
-  /** Browsers only allow sound after a touch, so this runs on every one of them. */
+  /**
+   * Browsers only allow sound from a touch, and phones only once the finger lifts, so this runs at both ends of every
+   * one. What was asked for before that waits in the sleeping context and is heard as soon as it wakes.
+   */
   wake() {
     if (this.quiet) return;
     if (this.context) {
@@ -77,6 +80,8 @@ export class Sound {
     if (!this.ready) return;
     const c = this.context!;
     const t = c.currentTime;
+    // Asleep, one slap may wait; more would all burst out together.
+    if (c.state !== 'running' && this.last === t) return;
     this.streak = t - this.last < 0.45 ? this.streak + 1 : 0;
     this.last = t;
     const off = between(0.92, 1.09);

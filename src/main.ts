@@ -144,6 +144,7 @@ speaker.addEventListener('click', () => {
   heard();
 });
 heard();
+for (const end of ['pointerup', 'touchend', 'click', 'keyup'] as const) addEventListener(end, () => sound.wake());
 stage.onSplash = (power) => sound.splash(power);
 stage.onDrop = (size) => sound.drop(size);
 addEventListener('pagehide', () => count.leave());
