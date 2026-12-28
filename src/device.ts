@@ -1,5 +1,7 @@
 // What the browser keeps for this site. Where it keeps nothing, this lasts as long as the page is open.
-function memory(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'> {
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
+
+function memory(): Store {
   const map = new Map<string, string>();
   return {
     get length() {
@@ -12,9 +14,12 @@ function memory(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 
   };
 }
 
-export const device = (() => {
+export const device = ((): Store => {
   try {
-    return localStorage ?? memory(); // null inside some apps, an error where the site may store nothing
+    // Missing inside some apps, and an error where the site may store nothing: at the latest when it tries to.
+    localStorage.setItem('trout?', '');
+    localStorage.removeItem('trout?');
+    return localStorage;
   } catch {
     return memory();
   }

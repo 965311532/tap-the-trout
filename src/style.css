@@ -390,6 +390,10 @@ details {
   color: var(--soft);
 }
 
+details p {
+  margin-bottom: 10px;
+}
+
 summary {
   padding: 12px 0;
   cursor: pointer;
