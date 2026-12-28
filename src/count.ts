@@ -44,7 +44,8 @@ export class Count {
   online = true;
   onChange: () => void = () => {};
   onSay: (say: Say | null) => void = () => {};
-  private readonly run = Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => 'abcdefghijklmnopqrstuvwxyz234567'[n & 31]).join('');
+  /** This visit. Whoever knows it can ask for the key, so it is as random as one. */
+  private readonly run = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => 'abcdefghijklmnopqrstuvwxyz234567'[n & 31]).join('');
   private readonly began: number;
   private readonly boxes: Batch[] = [];
   private seq = 0;
