@@ -6,6 +6,7 @@ import { clamp, Motion, type Trick } from './trout/motion';
 import { createTrout, studio, type Skin } from './trout/trout';
 
 const DISTANCE = 17;
+const FEWER = 0.7;
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
 export interface Spot {
@@ -30,7 +31,11 @@ export class Stage {
   private height = 1;
   private detail = 1;
   private placed = false;
-  private slow = 0;
+  /** Seconds a frame takes, lately; what it was before the last cut; and whether cutting is over. */
+  private pace = 1 / 60;
+  private before = 0;
+  private frames = 0;
+  private settled = false;
   private drip = 0;
   onSplash: (power: number) => void = () => {};
   onDrop: (size: number) => void = () => {};
@@ -291,13 +296,24 @@ export class Stage {
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** Draws fewer pixels when the device cannot keep up. */
+  /**
+   * Draws fewer pixels when the device cannot keep up, looking about once a second. If that makes no difference the
+   * pixels come back: a phone saving its battery holds every page to 30 frames a second, whatever it draws.
+   */
   keepUp(dt: number) {
-    if (dt > 0.25) return;
-    this.slow = clamp(this.slow + (dt > 1 / 45 ? 1 : -0.35), 0, 60);
-    if (this.slow < 45 || this.detail < 0.55) return;
-    this.slow = 0;
-    this.detail *= 0.82;
+    if (dt > 0.25 || this.settled) return;
+    this.pace += (dt - this.pace) * 0.05;
+    if (++this.frames < 45) return;
+    this.frames = 0;
+    if (this.before) {
+      this.settled = this.pace > this.before * 0.9;
+      this.before = 0;
+      if (!this.settled) return;
+      this.detail /= FEWER;
+    } else if (this.pace > 1 / 48 && this.detail > 0.5) {
+      this.before = this.pace;
+      this.detail *= FEWER;
+    } else return;
     this.sharpen();
   }
 }
