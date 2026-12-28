@@ -1,7 +1,7 @@
 // Paints the trout's skin on the surface described in ../src/trout/shape.ts, from the drawing in trout.png
 // (U.S. Fish and Wildlife Service, public domain). The drawing gives the hues, the spots and where everything is;
 // scales, rays, plates and edges are drawn again at the size a screen needs.
-//   npm install && npm run paint     writes ../public/skin.webp, relief.webp and fins.webp
+//   npm install && npm run paint     writes skin, relief and fins to ../src/trout/, each also at half the size, for phones
 import sharp from 'sharp';
 import { bottom, curve, EYE, FINS, gillEdge, girth, lip, skin, SNOUT, TAIL, tailArc, top, turnAt } from '../src/trout/shape.ts';
 
@@ -322,8 +322,11 @@ const bytes = (f: Float32Array) => {
   return b;
 };
 const save = async (name: string, f: Float32Array, width: number, height: number, channels: 1 | 3 | 4, quality: number) => {
-  const done = await sharp(bytes(f), { raw: { width, height, channels } }).webp({ quality, alphaQuality: 70, smartSubsample: true, effort: 5 }).toFile(`${here}../public/${name}.webp`);
-  console.log(name, done.size, 'bytes');
+  const picture = sharp(bytes(f), { raw: { width, height, channels } });
+  for (const [size, wide] of [['', width], ['-small', width / 2]] as const) {
+    const done = await picture.clone().resize(wide).webp({ quality, alphaQuality: 70, smartSubsample: true, effort: 5 }).toFile(`${here}../src/trout/${name}${size}.webp`);
+    console.log(name + size, done.size, 'bytes');
+  }
 };
 
 // ---- The fins: one strip each, rays running from left to right --------------------------------------------------------

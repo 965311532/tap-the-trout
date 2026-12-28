@@ -1,19 +1,22 @@
 // The trout you see: three skins (body, fins, eyes) over one rig.
-import { BackSide, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, TextureLoader, type WebGLRenderer } from 'three';
+import { BackSide, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, type Material, type WebGLRenderer } from 'three';
 import { bodyGeometry, eyeGeometry, finGeometry } from './mesh';
 import { createRig, follow, type Rig } from './rig';
 
-const texture = async (name: string, colour: boolean) => {
-  const t = await new TextureLoader().loadAsync(`/${name}.webp`);
+/** The painted surfaces: colours, relief, fins. */
+export type Paint = { skin: HTMLImageElement; relief: HTMLImageElement; fins: HTMLImageElement };
+const texture = (image: HTMLImageElement, colour: boolean) => {
+  const t = new Texture(image);
   t.flipY = false;
   t.anisotropy = 4;
   if (colour) t.colorSpace = SRGBColorSpace;
+  t.needsUpdate = true;
   return t;
 };
-export const loadSkin = async () => {
-  const [skin, relief, fins] = await Promise.all([texture('skin', true), texture('relief', false), texture('fins', true)]);
-  return { skin, relief, fins };
-};
+
+/** What dress.ts needs to know: the skin worn, the one before, how far the change has come, and how excited the trout is. */
+export const createWorn = () => ({ uSkin: { value: 0 }, uBefore: { value: 0 }, uSweep: { value: 2 }, uHeat: { value: 0 }, uClock: { value: 0 } });
+export type Worn = ReturnType<typeof createWorn>;
 
 /** A studio of soft lights over a pool: what the wet skin mirrors. */
 export function studio(renderer: WebGLRenderer): Texture {
@@ -53,12 +56,43 @@ export function studio(renderer: WebGLRenderer): Texture {
   return out;
 }
 
-export type Skin = Awaited<ReturnType<typeof loadSkin>>;
+type Program = Parameters<Material['onBeforeCompile']>[0];
+/** Paints a skin over the colours. `bare`: where the flesh shows instead. */
+function wear(shader: Program, worn: Worn, dress: string, bare: string) {
+  Object.assign(shader.uniforms, worn);
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <project_vertex>', 'vRest = position;\n#include <project_vertex>');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${dress}`).replace(
+    '#include <emissivemap_fragment>',
+    `#include <emissivemap_fragment>
+    float tone = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2));
+    float around = dot(texture2D(map, vMapUv, 4.0).rgb, vec3(0.3, 0.5, 0.2));
+    dress(1.0 - smoothstep(0.022, 0.06, tone), clamp(tone / max(around, 0.03), 0.55, 1.35), ${bare}, diffuseColor.rgb, roughnessFactor, metalnessFactor, totalEmissiveRadiance);`,
+  );
+}
 
-export function createTrout(textures: Skin): { group: Group; rig: Rig } {
+export function createTrout(paint: Paint) {
   const rig = createRig();
   const group = new Group();
+  const maps = { skin: texture(paint.skin, true), relief: texture(paint.relief, false), fins: texture(paint.fins, true) };
+  const { body, fins, eyes } = materials(maps, rig);
+  for (const mesh of [new Mesh(bodyGeometry(), body), new Mesh(eyeGeometry(), eyes), new Mesh(finGeometry(), fins)]) {
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
+  /** The same trout able to wear skins: a second pair of materials, for whoever has one. */
+  const dressed = (worn: Worn, dress: string) => {
+    const more = materials(maps, rig, { worn, dress });
+    const copy = new Group();
+    const all = group.children as Mesh[];
+    [more.body, null, more.fins].forEach((material, i) => material && copy.add(Object.assign(new Mesh(all[i]!.geometry, material), { frustumCulled: false })));
+    const put = () => [more.body, null, more.fins].forEach((material, i) => material && (all[i]!.material = material));
+    return { copy, put };
+  };
+  return { group, rig, dressed };
+}
 
+type Maps = Record<keyof Paint, Texture>;
+function materials(textures: Maps, rig: Rig, skins?: { worn: Worn; dress: string }) {
   const body = new MeshPhysicalMaterial({
     map: textures.skin,
     bumpMap: textures.relief,
@@ -71,6 +105,7 @@ export function createTrout(textures: Skin): { group: Group; rig: Rig } {
   });
   body.onBeforeCompile = (shader) => {
     follow(shader, rig, 'body');
+    if (skins) wear(shader, skins.worn, skins.dress, 'smoothstep(0.7, 0.4, vColor.g)');
     // Mother of pearl: the pale flank turns from rose to green as it leans away.
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_physical_fragment>',
@@ -89,10 +124,11 @@ export function createTrout(textures: Skin): { group: Group; rig: Rig } {
   const fins = new MeshStandardMaterial({ map: textures.fins, side: DoubleSide, transparent: true, alphaTest: 0.35, roughness: 0.38, envMapIntensity: 0.9 });
   fins.onBeforeCompile = (shader) => {
     follow(shader, rig, 'fin');
+    if (skins) wear(shader, skins.worn, skins.dress, '0.0');
     // Light shines through the skin between the rays.
     shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
+      '#include <lights_physical_fragment>',
+      `#include <lights_physical_fragment>
       totalEmissiveRadiance += diffuseColor.rgb * diffuseColor.rgb * (1.15 - diffuseColor.a) * 0.9;`,
     );
   };
@@ -118,9 +154,6 @@ export function createTrout(textures: Skin): { group: Group; rig: Rig } {
       );
   };
 
-  for (const mesh of [new Mesh(bodyGeometry(), body), new Mesh(eyeGeometry(), eyes), new Mesh(finGeometry(), fins)]) {
-    mesh.frustumCulled = false;
-    group.add(mesh);
-  }
-  return { group, rig };
+  if (skins) for (const [part, material] of Object.entries({ body, fins })) material.customProgramCacheKey = () => `dressed ${part}`;
+  return { body, fins, eyes };
 }

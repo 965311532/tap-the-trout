@@ -13,12 +13,14 @@ npm run build    # types, tests and the finished page in dist/
 
 | Where | What |
 |---|---|
-| `src/trout/` | the trout: its shape in numbers, the mesh built from them, the bones, and how it moves |
+| `src/trout/` | the trout: its shape in numbers, the mesh built from them, the bones, how it moves, and its skins (`dress.ts`) |
 | `src/stage.ts`, `pool.ts`, `drops.ts` | the scene: camera, light, water |
 | `src/sound.ts` | every sound, made on the spot |
 | `src/count.ts`, `api/me.js` | reporting taps, keeping the unsent ones safe, and remembering who you are |
-| `src/page.ts` | the words, the number and the leaderboard |
-| `tools/` | paints the skin in `public/*.webp` from the drawing (`npm install && npm run paint`) |
+| `src/page.ts`, `standings.ts` | the words, the number, the leaderboard and the skins panel |
+| `src/skins.ts` | what tapping earns, and when |
+| `src/view.ts`, `still.ts` | where the trout is on the screen; its picture, shown and tapped until the trout itself has loaded |
+| `tools/` | paints the trout's surfaces from the drawing (`npm install && npm run paint`), then takes its picture (`npm run still`); both write to `src/trout/` |
 
 Every push to `master` publishes the site. Other branches get a preview address of their own.
 

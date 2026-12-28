@@ -1,12 +1,23 @@
 // Every sound is made on the spot: a wet slap, a thud under it, and a bubble that climbs while you keep going.
-import { device } from './device';
+import { device, QUIET } from './device';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-const MUTED = 'trout-quiet';
+/** What each skin (its place in SKINS) adds to a slap: tones from … to … Hz, how loud, how long, and how late. */
+const VOICES: Record<number, [from: number, to: number, loud: number, fade: number, late: number, kind?: OscillatorType][]> = {
+  3: [[130, 62, 0.16, 0.16, 0, 'sawtooth']],
+  4: [[930, 905, 0.16, 0.6, 0.02]],
+  5: [[1180, 1176, 0.13, 0.5, 0], [2790, 2780, 0.08, 0.32, 0], [4320, 4310, 0.04, 0.2, 0]],
+  6: [[90, 44, 0.4, 0.2, 0, 'triangle']],
+  7: [[1568, 1575, 0.05, 0.5, 0.03], [2349, 2360, 0.05, 0.55, 0.09], [3136, 3150, 0.035, 0.6, 0.15]],
+  8: [[1760, 1758, 0.12, 0.16, 0], [2637, 2634, 0.12, 0.5, 0.07]],
+  9: [[784, 786, 0.08, 0.3, 0.02], [988, 990, 0.08, 0.3, 0.06], [1175, 1177, 0.08, 0.35, 0.1]],
+};
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
 export class Sound {
   quiet: boolean;
+  /** The skin the trout wears. */
+  skin = 0;
   private context: AudioContext | null = null;
   private out!: AudioNode;
   private noise!: AudioBuffer;
@@ -14,14 +25,14 @@ export class Sound {
   private last = -1;
 
   constructor() {
-    this.quiet = device.getItem(MUTED) === '1';
+    this.quiet = device.getItem(QUIET) === '1';
     // Starting the sound takes a moment that the first tap should not have to pay for.
     if (!this.quiet) this.start();
   }
 
   toggle() {
     this.quiet = !this.quiet;
-    device.setItem(MUTED, this.quiet ? '1' : '0');
+    device.setItem(QUIET, this.quiet ? '1' : '0');
     if (!this.quiet) this.wake();
     return this.quiet;
   }
@@ -100,6 +111,8 @@ export class Sound {
     this.hiss(t + between(0.02, 0.034), 'bandpass', 560 * off, between(1300, 2300), 3.5, 1.5, 0.075);
     this.tone(t, (190 + 90 * head - 20 * h) * off, 58, 0.55 * (1 - 0.45 * tail), 0.13);
     this.tone(t, (760 + 380 * head - 90 * h) * off, 260, 0.5 - 0.2 * tail, 0.06, 0.001, 'triangle');
+    for (const [from, to, loud, fade, late, kind] of VOICES[this.skin] ?? []) this.tone(t + late, from * off, to * off, loud, fade, 0.002, kind);
+    if (this.skin === 6) this.hiss(t + 0.04, 'highpass', 5200, 7800, 0.6, 0.35, 0.3);
     // Water squeezed out: a rising blip, higher the longer the streak.
     const step = SCALE[Math.min(SCALE.length - 1, Math.floor(this.streak / 6))]!;
     const note = 440 * 2 ** (step / 12) * between(0.98, 1.02);

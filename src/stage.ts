@@ -1,11 +1,12 @@
 // Everything you see in the scene: camera, light, trout, pool and drops, and how a tap ripples through all of them.
-import { DirectionalLight, NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Group } from 'three';
+import { Color, DirectionalLight, NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Group, type Mesh, type Object3D } from 'three';
 import { Drops } from './drops';
 import { createSky, haze, Pool } from './pool';
 import { clamp, Motion, type Trick } from './trout/motion';
-import { createTrout, studio, type Skin } from './trout/trout';
+import { createTrout, createWorn, studio, type Paint } from './trout/trout';
+import { SKINS } from './skins';
+import { DISTANCE, HOME, homeOnScreen, PITCH, view, type View } from './view';
 
-const DISTANCE = 17;
 const FEWER = 0.7;
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -25,7 +26,16 @@ export class Stage {
   private readonly camera = new PerspectiveCamera(30, 1, 1, 90);
   private readonly pool: Pool;
   private readonly drops = new Drops();
+  private readonly sky: Mesh;
   private readonly trout: Group;
+  private readonly dressed: ReturnType<typeof createTrout>['dressed'];
+  private readonly worn = createWorn();
+  /** Once the trout can wear skins. */
+  private wardrobe: Promise<void> | null = null;
+  private view: View = view(1, 1);
+  /** How far the scene is raised, in pixels, to be seen above a panel: wanted, and now. */
+  raise = 0;
+  private raised = 0;
   private readonly line = Array.from({ length: 29 }, () => ({ axis: new Vector3(), back: new Vector3(), belly: new Vector3() }));
   private width = 1;
   private height = 1;
@@ -41,7 +51,7 @@ export class Stage {
   onDrop: (size: number) => void = () => {};
   private readonly v = new Vector3();
 
-  constructor(canvas: HTMLCanvasElement, skin: Skin, calm: boolean) {
+  constructor(private readonly canvas: HTMLCanvasElement, paint: Paint, calm: boolean) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping;
     this.scene.environment = studio(this.renderer);
@@ -49,10 +59,12 @@ export class Stage {
     this.scene.background = haze;
     const key = new DirectionalLight('#fff4e6', 2.3);
     key.position.set(-3.5, 7, 6);
-    const { group, rig } = createTrout(skin);
+    const { group, rig, dressed } = createTrout(paint);
     this.trout = group;
+    this.dressed = dressed;
+    this.sky = createSky();
     this.pool = new Pool(4);
-    this.scene.add(createSky(), key, group, this.pool.mesh, this.drops.mesh);
+    this.scene.add(this.sky, key, group, this.pool.mesh, this.drops.mesh);
     this.motion = new Motion(rig);
     this.motion.calm = calm;
     this.motion.onSurface = (entering) => {
@@ -74,31 +86,103 @@ export class Stage {
   resize(width: number, height: number) {
     this.width = width;
     this.height = height;
-    const aspect = width / height;
-    // On a phone the trout spans the screen; on a wide one it keeps some water around it.
-    const share = clamp(1.28 - aspect * 0.5, 0.56, 0.95);
-    const across = Math.max(7.35 / share, 5.4 * aspect);
-    this.camera.aspect = aspect;
-    this.camera.fov = (2 * Math.atan(across / aspect / 2 / DISTANCE) * 180) / Math.PI;
-    const tall = across / aspect;
+    this.view = view(width, height);
+    const { across, tall, aim, water } = this.view;
+    this.camera.aspect = width / height;
+    this.camera.fov = (2 * Math.atan(tall / 2 / DISTANCE) * 180) / Math.PI;
     this.room.x = across / 2;
     this.room.y = tall / 2;
-    const pitch = 0.15;
-    const aim = tall > 9 ? -0.55 : -0.3;
-    this.camera.position.set(0, aim + Math.sin(pitch) * DISTANCE, Math.cos(pitch) * DISTANCE);
+    this.camera.position.set(0, aim + Math.sin(PITCH) * DISTANCE, Math.cos(PITCH) * DISTANCE);
     this.camera.lookAt(0, aim, 0);
-    this.camera.updateProjectionMatrix();
+    this.camera.setViewOffset(width, height, 0, this.raised, width, height);
     this.camera.updateMatrixWorld();
-    const water = tall > 9 ? -2.7 : -1.95;
     this.pool.place(water, 1.2);
     this.drops.water = water;
     this.motion.waterBelow = water;
     // Same place after a small change, such as a phone's address bar folding away.
-    if (!this.placed) this.motion.home.set(-0.3, 0, 0);
-    else if (Math.abs(this.motion.home.x) > Math.max(0.5, this.room.x - 3.75)) this.motion.home.x = -0.3 * this.motion.facing;
+    if (!this.placed) this.motion.home.set(HOME, 0, 0);
+    else if (Math.abs(this.motion.home.x) > Math.max(0.5, this.room.x - 3.75)) this.motion.home.x = HOME * this.motion.facing;
     if (!this.placed) this.motion.jump();
     this.placed = true;
     this.sharpen();
+  }
+
+  // ---- What it wears -------------------------------------------------------------------------------------------------
+
+  /** Makes everything ready to be drawn, off the main thread where the browser can: on the screen and in the pool. */
+  private async prepare(what: Object3D) {
+    const kinds = [null, this.pool.mesh.getRenderTarget()].map((target) => {
+      this.renderer.setRenderTarget(target);
+      return this.renderer.compileAsync(what, this.camera, this.scene);
+    });
+    this.renderer.setRenderTarget(null);
+    await Promise.all(kinds);
+  }
+  ready() {
+    return this.prepare(this.scene);
+  }
+
+  /** Fetches the skins. Later than the trout, which can do without. */
+  dressable(): Promise<void> {
+    return (this.wardrobe ??= import('./trout/dress')
+      .then(async ({ DRESS }) => {
+        const { copy, put } = this.dressed(this.worn, DRESS);
+        await this.prepare(copy);
+        put();
+      })
+      .catch((e) => {
+        this.wardrobe = null; // no connection: another time
+        throw e;
+      }));
+  }
+
+  /** Puts a skin on: at once, or running from the snout to the tail. */
+  async wear(skin: number, slowly = false) {
+    if (skin || this.wardrobe) await this.dressable();
+    const { uSkin, uBefore, uSweep } = this.worn;
+    uBefore.value = uSkin.value;
+    uSkin.value = skin;
+    uSweep.value = slowly && !this.motion.calm ? -0.15 : 2;
+    this.drops.dye(SKINS[skin]!.drops);
+  }
+
+  /** Draws the trout in each of these skins (-1: only its shadow) into small pictures. */
+  async portraits(into: { skin: number; canvas: HTMLCanvasElement }[]) {
+    await this.dressable();
+    const { renderer, trout, worn, scene } = this;
+    const others = [this.sky, this.pool.mesh, this.drops.mesh];
+    const { value: skin } = worn.uSkin;
+    const { value: sweep } = worn.uSweep;
+    const { background } = scene;
+    const booth = new PerspectiveCamera(13, 1, 1, 60);
+    booth.position.set(0, 1.2, 30);
+    booth.lookAt(0, 0.02, 0);
+    for (const o of others) o.visible = false;
+    trout.position.set(0, 0, 0);
+    trout.scale.set(1, 1, 1);
+    trout.rotation.set(0, 0.3, 0);
+    scene.background = new Color('#dcecec');
+    worn.uSweep.value = 2;
+    const ratio = renderer.getPixelRatio();
+    renderer.setScissorTest(true);
+    for (const { skin, canvas } of into) {
+      const { width, height } = canvas;
+      booth.aspect = width / height;
+      booth.fov = (2 * Math.atan(3.75 / booth.aspect / 30) * 180) / Math.PI;
+      booth.updateProjectionMatrix();
+      worn.uSkin.value = skin;
+      renderer.setViewport(0, 0, width / ratio, height / ratio);
+      renderer.setScissor(0, 0, width / ratio, height / ratio);
+      renderer.render(scene, booth);
+      canvas.getContext('2d')!.drawImage(this.canvas, 0, this.canvas.height - height, width, height, 0, 0, width, height);
+    }
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, this.width, this.height);
+    for (const o of others) o.visible = true;
+    scene.background = background;
+    [worn.uSkin.value, worn.uSweep.value] = [skin, sweep];
+    this.pose();
+    this.render();
   }
 
   private sharpen() {
@@ -190,12 +274,12 @@ export class Stage {
   moveOn(least = 0) {
     const { home } = this.motion;
     const wide = Math.max(0.15, this.room.x - 3.75);
-    const [low, high] = this.room.y > 4.5 ? [-1, Math.min(2.4, this.room.y * 0.28)] : [-0.35, Math.max(0.2, this.room.y * 0.2)];
+    const [low, high] = this.view.range as [number, number];
     const unit = this.width / 2 / this.room.x;
     const far = Math.max(least / unit, (high - low) * 0.4);
     let best = { x: home.x, y: home.y, away: -1 };
     for (let i = 0; i < 12; i++) {
-      const x = -0.3 * Math.sign(this.motion.facing) + between(-wide, wide);
+      const x = HOME * Math.sign(this.motion.facing) + between(-wide, wide);
       const y = between(low, high);
       const away = Math.hypot(x - home.x, y - home.y);
       if (away > best.away) best = { x, y, away };
@@ -287,6 +371,19 @@ export class Stage {
     this.drops.update(dt);
     this.pool.shade(motion.place.x, 0.1, 0.34 * clamp(1.6 - (motion.place.y - this.drops.water) * 0.22, 0, 1));
     this.pool.update(dt, motion.time);
+    const { uSweep, uHeat, uClock } = this.worn;
+    if (uSweep.value < 2) uSweep.value += dt * 1.25;
+    uHeat.value = motion.excite;
+    uClock.value = motion.time;
+    if (Math.abs(this.raise - this.raised) > 0.5) {
+      this.raised += (this.raise - this.raised) * Math.min(1, dt * 9);
+      this.camera.setViewOffset(this.width, this.height, 0, this.raised, this.width, this.height);
+    }
+    this.pose();
+  }
+
+  private pose() {
+    const { motion } = this;
     this.trout.position.copy(motion.place);
     this.trout.quaternion.copy(motion.turn);
     this.trout.scale.copy(motion.scale);
@@ -294,6 +391,20 @@ export class Stage {
 
   render() {
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** How far to raise the scene so that the trout's home is in the middle of what a panel leaves free. */
+  above(panel: number) {
+    const { y } = homeOnScreen(this.width, this.height);
+    return Math.max(0, y - Math.max(90, panel * 0.52));
+  }
+
+  /** How often a second it is worth drawing: always while something happens, seldom when nobody is there. A phone in a
+   *  hand stays cool that way. */
+  get tempo() {
+    const { quiet, trick } = this.motion;
+    if (quiet < 4 || trick || this.worn.uSweep.value < 2 || Math.abs(this.raise - this.raised) > 0.5) return 60;
+    return quiet < 45 ? 30 : 15;
   }
 
   /**
