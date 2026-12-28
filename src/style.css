@@ -62,7 +62,7 @@ button {
   touch-action: manipulation;
 }
 
-:focus-visible {
+:is(button, input, summary):focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
@@ -348,7 +348,12 @@ dialog[open] {
   }
 }
 
-/* Typing leaves little room above the keyboard. */
+/* The visual viewport may be smaller than the layout viewport while typing. */
+#board:has(form:not([hidden])) {
+  bottom: var(--keyboard, 0px);
+  max-height: min(720px, var(--visible, 100dvh) - 24px);
+}
+
 @media (max-width: 560px) and (max-height: 480px) {
   dialog {
     max-height: calc(100dvh - 24px);

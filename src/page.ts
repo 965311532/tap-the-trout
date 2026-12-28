@@ -75,7 +75,11 @@ export class Page {
     $('dress').addEventListener('click', () => this.wardrobeOpen());
     for (const panel of [this.board, this.skins]) {
       panel.querySelector('.close')!.addEventListener('click', () => panel.close());
-      panel.addEventListener('click', (e) => e.target === panel && panel.close());
+      panel.addEventListener('click', (e) => {
+        if (e.target !== panel) return;
+        const { left, right, top, bottom } = panel.getBoundingClientRect();
+        if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) panel.close();
+      });
       panel.addEventListener('close', () => {
         clearInterval(this.refresh);
         this.onOpen(null);
@@ -89,6 +93,18 @@ export class Page {
       void this.sign();
     });
     this.name.addEventListener('input', () => (this.problem.textContent = ''));
+    // On Safari a keyboard shrinks only the visible part of the window. Keep the form inside it.
+    const viewport = window.visualViewport;
+    if (viewport) {
+      const fit = () => {
+        const typing = this.board.open && !this.sheet.hidden && viewport.scale === 1;
+        const hidden = typing ? Math.max(0, innerHeight - viewport.height - viewport.offsetTop) : 0;
+        this.board.style.setProperty('--keyboard', `${hidden}px`);
+        this.board.style.setProperty('--visible', typing ? `${viewport.height}px` : '100dvh');
+      };
+      for (const event of ['resize', 'scroll']) viewport.addEventListener(event, fit);
+      this.name.addEventListener('focus', fit);
+    }
     const forget = $<HTMLButtonElement>('forget');
     forget.addEventListener('click', async () => {
       if (!forget.dataset.sure) {

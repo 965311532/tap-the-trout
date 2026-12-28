@@ -159,9 +159,11 @@ vec3 landscape(vec2 uv) {
   // Keep the towers tall on wide displays. Stretch the far mountains across the empty middle.
   float side = min(uv.x,1.-uv.x);
   float k = clamp(aspect/.75,1.,3.5);
-  float sx = min(side*k,.5-(.5-side)*.15/(.5-.35/k));
+  // Only extend the mountain pass between the two broken ends of the bridge.
+  float sx = min(side*k,.5-(.5-side)*.08/(.5-.42/k));
   float h = min(.38,.58*aspect);
   vec2 st = vec2(uv.x<.5?sx:1.-sx,(.47-uv.y)/h);
+  st.y += (noise(p*2.7)-.5)*.064*smoothstep(.42,.46,sx)*min(1.,k-1.);
   vec4 land = texture2D(castle,st);
   vec3 stone = land.rgb * (.53+.62*glow);
   float windows = smoothstep(.45,.83,land.r);
