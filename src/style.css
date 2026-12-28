@@ -240,6 +240,7 @@ dialog[open] {
 
 h2 {
   font-size: 22px;
+  outline: none;
 }
 
 #close {

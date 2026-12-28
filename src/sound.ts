@@ -13,6 +13,8 @@ export class Sound {
 
   constructor() {
     this.quiet = localStorage.getItem(MUTED) === '1';
+    // Starting the sound takes a moment that the first tap should not have to pay for.
+    if (!this.quiet) this.start();
   }
 
   toggle() {
@@ -28,10 +30,11 @@ export class Sound {
    */
   wake() {
     if (this.quiet) return;
-    if (this.context) {
-      if (this.context.state !== 'running') void this.context.resume();
-      return;
-    }
+    if (!this.context) this.start();
+    if (this.context!.state !== 'running') void this.context!.resume();
+  }
+
+  private start() {
     const c = (this.context = new AudioContext({ latencyHint: 'interactive' }));
     const limit = new DynamicsCompressorNode(c, { threshold: -14, knee: 10, ratio: 6, attack: 0.002, release: 0.12 });
     const volume = new GainNode(c, { gain: 0.72 });
