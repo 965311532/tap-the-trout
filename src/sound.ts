@@ -1,0 +1,134 @@
+// Every sound is made on the spot: a wet slap, a thud under it, and a bubble that climbs while you keep going.
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const MUTED = 'trout-quiet';
+const between = (a: number, b: number) => a + Math.random() * (b - a);
+
+export class Sound {
+  quiet: boolean;
+  private context: AudioContext | null = null;
+  private out!: AudioNode;
+  private noise!: AudioBuffer;
+  private streak = 0;
+  private last = 0;
+
+  constructor() {
+    this.quiet = localStorage.getItem(MUTED) === '1';
+  }
+
+  toggle() {
+    this.quiet = !this.quiet;
+    localStorage.setItem(MUTED, this.quiet ? '1' : '0');
+    if (!this.quiet) this.wake();
+    return this.quiet;
+  }
+
+  /** Browsers only allow sound after a touch, so this runs on every one of them. */
+  wake() {
+    if (this.quiet) return;
+    if (this.context) {
+      if (this.context.state !== 'running') void this.context.resume();
+      return;
+    }
+    const c = (this.context = new AudioContext({ latencyHint: 'interactive' }));
+    const limit = new DynamicsCompressorNode(c, { threshold: -14, knee: 10, ratio: 6, attack: 0.002, release: 0.12 });
+    const volume = new GainNode(c, { gain: 0.8 });
+    limit.connect(volume).connect(c.destination);
+    this.out = limit;
+    this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  private get ready() {
+    return !this.quiet && this.context?.state !== 'closed' && this.context !== null;
+  }
+
+  private hiss(at: number, type: BiquadFilterType, from: number, to: number, q: number, loud: number, fade: number) {
+    const c = this.context!;
+    const source = new AudioBufferSourceNode(c, { buffer: this.noise, loop: true });
+    const filter = new BiquadFilterNode(c, { type, frequency: from, Q: q });
+    filter.frequency.setValueAtTime(from, at);
+    filter.frequency.exponentialRampToValueAtTime(to, at + fade);
+    const gain = new GainNode(c, { gain: 0 });
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(loud, at + 0.0015);
+    gain.gain.exponentialRampToValueAtTime(0.0008, at + fade);
+    source.connect(filter).connect(gain).connect(this.out);
+    source.start(at, Math.random() * 0.9);
+    source.stop(at + fade + 0.02);
+  }
+
+  private tone(at: number, from: number, to: number, loud: number, fade: number, rise = 0.002, type: OscillatorType = 'sine') {
+    const c = this.context!;
+    const o = new OscillatorNode(c, { type, frequency: from });
+    o.frequency.setValueAtTime(from, at);
+    o.frequency.exponentialRampToValueAtTime(to, at + fade * 0.7);
+    const gain = new GainNode(c, { gain: 0 });
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(loud, at + rise);
+    gain.gain.exponentialRampToValueAtTime(0.0008, at + fade);
+    o.connect(gain).connect(this.out);
+    o.start(at);
+    o.stop(at + fade + 0.02);
+  }
+
+  /** s: 0 the snout, 1 the tail; a head knocks, a belly thuds, a tail slaps. */
+  slap(s: number, h: number) {
+    if (!this.ready) return;
+    const c = this.context!;
+    const t = c.currentTime;
+    this.streak = t - this.last < 0.45 ? this.streak + 1 : 0;
+    this.last = t;
+    const off = between(0.92, 1.09);
+    const head = Math.exp(-(((s - 0.05) / 0.13) ** 2));
+    const tail = Math.exp(-(((s - 1.02) / 0.16) ** 2));
+    this.hiss(t, 'bandpass', (1500 + 1500 * tail - 300 * head) * off, 620 * off, 0.7, 0.62 + 0.2 * tail, 0.055 + 0.02 * tail);
+    this.hiss(t + 0.004, 'lowpass', 900 * off, 180, 0.5, 0.42 * (1 - 0.5 * tail), 0.12);
+    this.tone(t, (190 + 90 * head - 20 * h) * off, 58, 0.75 * (1 - 0.45 * tail), 0.13);
+    if (head > 0.4) this.tone(t, 640 * off, 420, 0.16 * head, 0.05, 0.001, 'triangle');
+    // Water squeezed out: a rising blip, higher the longer the streak.
+    const step = SCALE[Math.min(SCALE.length - 1, Math.floor(this.streak / 6))]!;
+    const note = 300 * 2 ** (step / 12) * between(0.98, 1.02);
+    this.tone(t + 0.028, note * 0.62, note * 1.55, 0.17, 0.085, 0.012);
+    if (Math.random() < 0.4) this.tone(t + between(0.07, 0.13), note * 1.1, note * 2.1, 0.07, 0.05, 0.008);
+  }
+
+  /** The finger lets go after a squeeze. */
+  pop() {
+    if (this.ready) this.tone(this.context!.currentTime, 210, 520, 0.2, 0.07, 0.006);
+  }
+
+  drop(size: number) {
+    if (!this.ready || Math.random() > 0.35) return;
+    const f = between(900, 1500) * (0.05 / Math.max(0.03, size));
+    this.tone(this.context!.currentTime, f, f * 1.7, 0.018, 0.04, 0.004);
+  }
+
+  miss() {
+    if (!this.ready) return;
+    this.tone(this.context!.currentTime, 420, 900, 0.1, 0.09, 0.01);
+  }
+
+  splash(power: number) {
+    if (!this.ready) return;
+    const t = this.context!.currentTime;
+    this.hiss(t, 'lowpass', 3200, 300, 0.4, 0.6 * power, 0.55);
+    this.hiss(t + 0.03, 'bandpass', 1300, 500, 0.6, 0.35 * power, 0.8);
+    this.tone(t, 120, 42, 0.8 * power, 0.28);
+    for (let i = 0; i < 7; i++) {
+      const f = between(380, 1200);
+      this.tone(t + between(0.12, 0.7), f, f * 1.8, 0.07, 0.07, 0.01);
+    }
+  }
+
+  /** A little run of bubbles; longer for bigger milestones. */
+  cheer(notes: number) {
+    if (!this.ready) return;
+    const t = this.context!.currentTime + 0.05;
+    for (let i = 0; i < notes; i++) {
+      const f = 392 * 2 ** (SCALE[i % SCALE.length]! / 12);
+      this.tone(t + i * 0.075, f, f * 1.01, 0.2, 0.32, 0.006, 'triangle');
+      this.tone(t + i * 0.075, f * 2, f * 2.6, 0.06, 0.09, 0.01);
+    }
+  }
+}

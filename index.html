@@ -2,14 +2,74 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Tap the Trout</title>
     <meta name="description" content="A simple game for simple people." />
-    <meta name="theme-color" content="#e4efee" />
+    <meta name="theme-color" content="#d3e5e6" />
+    <link rel="canonical" href="https://www.tapthetrout.com/" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://www.tapthetrout.com/" />
+    <meta property="og:title" content="Tap the Trout" />
+    <meta property="og:description" content="A simple game for simple people." />
+    <meta property="og:image" content="https://www.tapthetrout.com/share.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preload" href="/comic-mono-bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/skin.webp" as="image" type="image/webp" crossorigin />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <canvas id="pool"></canvas>
-    <script type="module" src="/src/main.ts"></script>
+    <button id="water" type="button" aria-label="The trout. Tap it."><canvas id="pool"></canvas></button>
+
+    <header>
+      <h1>Tap the trout</h1>
+      <button id="sound" type="button" aria-label="Sound" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4z" />
+          <path class="on" d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.4a8 8 0 0 1 0 11.2" />
+          <path class="off" d="m16 9.5 5 5m0-5-5 5" />
+        </svg>
+      </button>
+    </header>
+
+    <div id="score">
+      <output id="count" aria-live="off">0</output>
+      <p id="line">A simple game for simple people.</p>
+    </div>
+    <p id="spoken" class="unseen" aria-live="polite"></p>
+
+    <button id="open" type="button">Leaderboard</button>
+
+    <dialog id="board" aria-labelledby="board-title">
+      <div class="sheet">
+        <div class="bar">
+          <h2 id="board-title">Leaderboard</h2>
+          <button id="close" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+        <form id="sign" novalidate>
+          <label for="name" id="who">Put your name on it</label>
+          <div class="row">
+            <input id="name" name="name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Your name" />
+            <button type="submit">Add me</button>
+          </div>
+          <p id="problem" role="alert"></p>
+        </form>
+        <ol id="top"></ol>
+        <p id="total"></p>
+        <details>
+          <summary>What is kept about you</summary>
+          <p>
+            A random key in this browser, your count, and the name you choose, which everybody can see. No account, no email,
+            no cookies, and your internet address is never stored. On another device, or after clearing this browser, you
+            start from zero.
+          </p>
+          <button id="forget" type="button">Forget me</button>
+        </details>
+      </div>
+    </dialog>
+    <noscript>The trout needs JavaScript.</noscript>
   </body>
 </html>
