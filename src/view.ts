@@ -20,7 +20,7 @@ export function view(width: number, height: number) {
     /** Held in a hand: the trout floats below the middle, where the thumb is. */
     upright,
     /** The height the camera looks at. */
-    aim: upright ? tall * 0.085 : -0.3,
+    aim: upright ? tall * 0.085 : tall * 0.025,
     water: upright ? -2.35 : -1.95,
     /** Where it swims to, from its lowest to its highest. */
     range: upright ? [-0.35, Math.min(1.9, tall * 0.12)] : [-0.35, Math.max(0.2, tall * 0.1)],

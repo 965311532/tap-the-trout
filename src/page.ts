@@ -265,6 +265,9 @@ export class Page {
     // Whoever tapped without a name is not on it, and may not know why.
     $('nameless').hidden = me.name !== null || !shown;
     $('nameless-count').textContent = figure(shown);
-    $('total').textContent = rows.length ? `${taps(board.taps)} so far, by ${figure(board.players)} ${board.players === 1 ? 'person' : 'people'}.` : 'Nobody yet. It could be you.';
+    // A cached total can be smaller than the scores above it while a new name is being listed.
+    const players = Math.max(board.players, rows.length);
+    const total = Math.max(board.taps, rows.reduce((sum, row) => sum + row.count, 0));
+    $('total').textContent = rows.length ? `${taps(total)} so far, by ${figure(players)} ${players === 1 ? 'person' : 'people'}.` : 'Nobody yet. It could be you.';
   }
 }

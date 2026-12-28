@@ -252,6 +252,16 @@ nav button {
   pointer-events: auto;
 }
 
+@media (max-width: 380px) {
+  nav button {
+    gap: 4px;
+    padding: 0 9px;
+  }
+  nav svg {
+    width: 20px;
+  }
+}
+
 /* Fills up on the way to the next skin. */
 #dress {
   background: linear-gradient(90deg, #f3c9c0 calc(var(--part, 0) * 100%), transparent 0) var(--paper);
@@ -303,10 +313,18 @@ dialog[open] {
   header {
     --sky: #e8f4f2;
   }
+
+  #score {
+    top: max(calc(env(safe-area-inset-top) + 32px), 6dvh);
+  }
+
+  #count {
+    font-size: min(96px, 12dvh, calc((100vw - 36px) / var(--n) / 0.56));
+  }
 }
 
 /* A phone on its side: the number moves to the corner, out of the trout's way. */
-@media (max-height: 480px) and (min-aspect-ratio: 4 / 3) {
+@media (max-height: 480px) and (min-aspect-ratio: 4 / 3), (min-aspect-ratio: 2 / 1) {
   #score {
     inset: max(calc(env(safe-area-inset-top) + 58px), 15dvh) auto auto var(--edge);
     width: 23vw;

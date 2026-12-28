@@ -9,7 +9,7 @@ export class Drops {
   readonly mesh: InstancedMesh;
   water = -2.4;
   onLand: (x: number, z: number, size: number, speed: number) => void = () => {};
-  private readonly tint = { value: new Vector4() };
+  private readonly tint = { value: new Vector4(0, 0, 0, 0) };
   private readonly place = Array.from({ length: MANY }, () => new Vector3());
   private readonly speed = Array.from({ length: MANY }, () => new Vector3());
   private readonly size = new Float32Array(MANY);
