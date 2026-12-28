@@ -29,7 +29,14 @@ const page = new Page(count, calm);
 const sound = new Sound();
 count.onChange = () => page.show();
 
-const stage = new Stage(canvas, await loadSkin(), calm);
+const stage = await loadSkin()
+  .then((skin) => new Stage(canvas, skin, calm))
+  .catch((e) => {
+    page.say('The trout did not make it. Reload the page, or try another browser.', 1e6);
+    throw e;
+  });
+// A phone may take the drawing away while the page sleeps. Starting over loses nothing.
+canvas.addEventListener('webglcontextrestored', () => location.reload());
 const fit = () => stage.resize(window.innerWidth, window.innerHeight);
 fit();
 addEventListener('resize', fit);

@@ -11,6 +11,8 @@ export interface Me {
   rank: number | null;
   name: string | null;
   ahead: { name: string; count: number } | null;
+  /** The site's cookie has a copy of the key (api/me.js). */
+  copied?: boolean;
 }
 interface Batch {
   run: string;
@@ -30,6 +32,7 @@ const FULL_BOXES = 30;
 const ME = 'trout';
 const BOX = 'trout-unsent-';
 const FIRST = 2500;
+const COPY = '/api/me';
 
 const nobody = (): Me => ({ key: null, count: 0, rank: null, name: null, ahead: null });
 
@@ -52,6 +55,8 @@ export class Count {
   private held = 0;
   /** The trout has had enough for now: taps move it, not the number. */
   private asleep = false;
+  /** Settles once it is clear whether this browser already had a key. */
+  private readonly known: Promise<void>;
 
   constructor(
     private readonly server: string,
@@ -71,6 +76,32 @@ export class Count {
       this.adopt(name);
     }
     if (this.boxes.length) this.plan(400);
+    this.known = this.me.key ? this.copy() : this.recall();
+  }
+
+  /** Leaves a copy of the key in the site's cookie, once. */
+  private async copy() {
+    const { key, copied } = this.me;
+    if (!key || copied || !(await this.keepCopy(key)) || this.me.key !== key) return;
+    this.me.copied = true;
+    this.write(ME, this.me);
+  }
+
+  private keepCopy(key: string | null) {
+    return fetch(COPY, { method: 'POST', body: JSON.stringify({ key }), signal: AbortSignal.timeout(5000) }).then((a) => a.ok || a.status === 404, () => false);
+  }
+
+  /** The browser threw away what this page had stored: the cookie still knows the key, and the server the rest. */
+  private async recall() {
+    const answer = await fetch(COPY, { signal: AbortSignal.timeout(5000) }).then((a) => a.json() as Promise<{ key: string | null }>).catch(() => null);
+    const key = answer?.key;
+    if (!key) return;
+    const found = await this.post('/me', { key }).catch(() => null);
+    if (found?.status === 401) return;
+    const r = found?.ok ? ((await found.json()) as Omit<Me, 'key'>) : nobody();
+    this.me = { key, count: r.count, rank: r.rank, name: r.name, ahead: r.ahead, copied: true };
+    this.write(ME, this.me);
+    this.onChange();
   }
 
   private adopt(name: string) {
@@ -158,6 +189,8 @@ export class Count {
   private async send(leaving = false) {
     if (this.busy || !this.boxes.length) return;
     this.busy = true;
+    // Whoever is leaving cannot wait; the same visit gets the same key anyway.
+    if (!this.me.key && !leaving) await this.known;
     const box = this.boxes[0]!;
     box.sealed = true;
     const me = this.read<Me>(ME);
@@ -201,11 +234,12 @@ export class Count {
   private take(r: Reply, box: Batch) {
     const before = this.shown;
     this.drop(box);
-    this.me = { key: r.key ?? this.me.key, count: r.count, rank: r.rank, name: r.named ? this.me.name : null, ahead: r.ahead };
+    this.me = { ...this.me, key: r.key ?? this.me.key, count: r.count, rank: r.rank, name: r.named ? this.me.name : null, ahead: r.ahead };
     this.every = Math.max(2000, r.every);
     this.held = r.say === 'follow' ? before : 0;
     this.asleep = r.say === 'rest' || r.say === 'full';
     this.write(ME, this.me);
+    if (r.key) void this.copy();
     this.onSay(r.say ?? null);
   }
 
@@ -233,6 +267,8 @@ export class Count {
   /** Deletes everything the server knows about this device, then everything the device knows. */
   async forget(): Promise<boolean> {
     if (this.me.key) {
+      if (!(await this.keepCopy(null))) return false;
+      this.me.copied = false;
       const done = await this.post('/forget', { key: this.me.key }).then((a) => a.ok || a.status === 401, () => false);
       if (!done) return false;
     }

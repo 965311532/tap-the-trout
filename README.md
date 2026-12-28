@@ -16,7 +16,7 @@ npm run build    # types, tests and the finished page in dist/
 | `src/trout/` | the trout: its shape in numbers, the mesh built from them, the bones, and how it moves |
 | `src/stage.ts`, `pool.ts`, `drops.ts` | the scene: camera, light, water |
 | `src/sound.ts` | every sound, made on the spot |
-| `src/count.ts` | reporting taps and keeping the unsent ones safe |
+| `src/count.ts`, `api/me.js` | reporting taps, keeping the unsent ones safe, and remembering who you are |
 | `src/page.ts` | the words, the number and the leaderboard |
 | `tools/` | paints the skin in `public/*.webp` from the drawing (`npm install && npm run paint`) |
 

@@ -22,8 +22,15 @@ class Server {
   mode: 'ok' | 'lost' | 'busy' = 'ok';
   say: string | undefined;
   counts = true;
+  cookie: string | null = null;
   fetch = async (url: string, init?: { body?: string }) => {
     const body = JSON.parse(init?.body ?? '{}');
+    if (url === '/api/me') {
+      if (!init?.body) return Response.json({ key: this.cookie });
+      this.cookie = body.key;
+      return new Response(null, { status: 204 });
+    }
+    if (url.endsWith('/me')) return body.key === 'k1' ? Response.json({ count: this.count, rank: 3, name: 'Me', ahead: null, every: 6000 }) : Response.json({}, { status: 401 });
     if (url.endsWith('/forget')) return Response.json({});
     this.bodies.push(body);
     if (this.mode === 'busy') return Response.json({ retry: 40 }, { status: 503 });
@@ -119,7 +126,7 @@ test('a full server is left alone for as long as it asks', async () => {
   assert.equal(server.bodies.length, 1);
   assert.equal(c.shown, 3);
   server.mode = 'ok';
-  await pass(12_000);
+  await pass(16_000);
   assert.equal(server.count, 3);
 });
 
@@ -154,7 +161,33 @@ test('forgetting leaves nothing on the device', async () => {
   const c = open();
   taps(c, 5);
   await pass(4000);
+  assert.equal(server.cookie, 'k1');
   assert.equal(await c.forget(), true);
   assert.equal(c.shown, 0);
   assert.equal(store.length, 0);
+  assert.equal(server.cookie, null);
+});
+
+test('a browser that forgot the page still has its count', async () => {
+  const a = open();
+  taps(a, 5);
+  await pass(4000);
+  store.map.clear();
+  const b = open();
+  // Tapping before the answer must not make a second person.
+  taps(b, 2);
+  await pass(8000);
+  assert.equal(b.me.key, 'k1');
+  assert.equal(b.me.name, null);
+  assert.equal(b.shown, 7);
+  assert.deepEqual(server.bodies.map((x) => x.key), [null, 'k1']);
+});
+
+test('a copy that means nothing to the server is a stranger', async () => {
+  server.cookie = 'old';
+  const c = open();
+  taps(c, 2);
+  await pass(4000);
+  assert.equal(c.me.key, 'k1');
+  assert.equal(server.cookie, 'k1');
 });
