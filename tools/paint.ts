@@ -3,7 +3,7 @@
 // scales, rays, plates and edges are drawn again at the size a screen needs.
 //   npm install && npm run paint     writes ../public/skin.webp, relief.webp and fins.webp
 import sharp from 'sharp';
-import { bottom, curve, EYE, FINS, gillEdge, girth, skin, SNOUT, TAIL, tailArc, top, turnAt } from '../src/trout/shape.ts';
+import { bottom, curve, EYE, FINS, gillEdge, girth, lip, skin, SNOUT, TAIL, tailArc, top, turnAt } from '../src/trout/shape.ts';
 
 const here = new URL('.', import.meta.url).pathname;
 const { data, info } = await sharp(`${here}trout.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -298,7 +298,7 @@ for (let tx = 0; tx < W; tx++) {
     let spot = 0;
     if (share > 0) spot = smooth(0.12, 0.2, at(bodyMarks, x, y)) * share * smooth(0, 7, bottom(x) - 5 - y) * (1 - smooth(0.78, 0.88, g));
     if (share < 1 && g * half < 70) spot = Math.max(spot, scattered(near, x, g * half) * (1 - share));
-    spot *= clear * 0.94;
+    spot *= clear * 0.94 * (x < 92 && y > lip(x) - 1 ? 0 : 1);
     tint(0.115 + c[0]! * 0.06, 0.095 + c[1]! * 0.06, 0.05 + c[2]! * 0.06, spot);
 
     out.set(c, (ty * W + tx) * 3);
@@ -336,7 +336,8 @@ FINS.forEach((fin, n) => {
       const a = (px + 0.5) / FW;
       const [x, y] = [mix(x0, x1, Math.min(0.955, a)), mix(y0, y1, Math.min(0.955, a))];
       for (let k = 0; k < 3; k++) c[k] = at(sheet[k]!, x, y);
-      vivid(1.2);
+      if (fin.name === 'dorsal' || fin.name === 'adipose') tint(0.6, 0.52, 0.3, 0.38);
+      vivid(1.08);
       // Rays fork halfway out.
       const fork = 0.24 * smooth(0.38, 0.95, a);
       const side = Math.min(Math.abs(((ray + fork + 0.5) % 1) - 0.5), Math.abs(((ray - fork + 0.5) % 1) - 0.5));

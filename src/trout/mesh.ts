@@ -122,7 +122,7 @@ export function bodyGeometry(): BufferGeometry {
           const tuck = part === 1 ? (1 - smooth(0, 13, x - edges[j]!)) * band : 0;
           const out = 1 + (flap * 3 - tuck * 2.2 + bones(x, y) * Math.sin(turn)) / Math.max(12, half(x));
           const jawBack = 1 - smooth(MOUTH_CORNER + 2, 130, x);
-          const jaw = j >= split ? (x <= MOUTH_CORNER ? 1 : jawBack * smooth(-4, 14, y - lip(x))) : x <= MOUTH_CORNER ? 0 : jawBack * smooth(-10, 14, y - lip(x)) * 0.5;
+          const jaw = x <= MOUTH_CORNER ? (j >= split ? 1 : 0) : jawBack * smooth(-12, 13, y - lip(x));
           const mid = waist(x);
           line.push(b.vertex([x, mid + (y - mid) * (1 + (out - 1) * 0.4), zz * out * z], paper(x, turn), WHITE, [station(x), jaw, flap, 0]));
         }
@@ -130,7 +130,8 @@ export function bodyGeometry(): BufferGeometry {
       }
       for (let i = 0; i < grid.length - 1; i++)
         for (let j = 0; j < rows.length - 1; j++) {
-          if (j === split - 1) continue;
+          // Open between the lips; behind their corner a web of skin joins them.
+          if (j === split - 1 && !(part === 0 && HEAD[i] === MOUTH_CORNER)) continue;
           b.quad(grid[i]![j]!, grid[i]![j + 1]!, grid[i + 1]![j]!, grid[i + 1]![j + 1]!, z < 0);
         }
       sheets[side]!.push(grid);
@@ -158,27 +159,49 @@ export function bodyGeometry(): BufferGeometry {
     for (let j = 0; j < rows.length - 1; j++) if (j !== split - 1) b.quad(f[j]!, f[j + 1]!, k[j]!, k[j + 1]!, z < 0);
   }
 
-  // Inside of the mouth: a palate and a floor that meet at the corner.
+  // Inside of the mouth: a palate and a floor, a wall at the back, and a dark throat down the middle.
+  const inner = HEAD.filter((c) => c <= MOUTH_CORNER);
+  const arch = (x: number) => {
+    const deep = (x - SNOUT) / (MOUTH_CORNER - SNOUT);
+    const [y, z] = skin(x, turnAt(x, lip(x)));
+    return { deep, y, z, rise: Math.min(5, z * 0.4) * (1 - deep * 0.6) };
+  };
+  const corner: number[][] = [];
   for (const jaw of [0, 1]) {
     const lines: number[][] = [];
-    for (const x of HEAD.filter((c) => c <= MOUTH_CORNER)) {
-      const deep = (x - SNOUT) / (MOUTH_CORNER - SNOUT);
-      const turn = turnAt(x, lip(x));
-      const [y, z] = skin(x, turn);
+    for (const x of inner) {
+      const { deep, y, z, rise } = arch(x);
       const line: number[] = [];
       for (let q = 0; q <= 6; q++) {
         const w = 1 - q / 3;
-        const arch = (1 - w * w) * Math.min(5, z * 0.4) * (1 - deep * 0.6);
         const dark = 1 - deep * 0.75;
-        const flesh = [0.5 * dark, 0.2 * dark, 0.18 * dark] as const;
-        line.push(b.vertex([x, y + (jaw ? arch : -arch), z * w * 0.985], [0.3, 0.96], flesh, [station(x), jaw, 0, 0]));
+        line.push(b.vertex([x, y + (1 - w * w) * (jaw ? rise : -rise), z * w * 0.985], [0.3, 0.96], [0.62 * dark, 0.21 * dark, 0.19 * dark], [station(x), jaw, 0, 0]));
       }
       lines.push(line);
     }
     for (let i = 0; i < lines.length - 1; i++)
       for (let q = 0; q < 6; q++) b.quad(lines[i]![q]!, lines[i]![q + 1]!, lines[i + 1]![q]!, lines[i + 1]![q + 1]!, jaw === 1);
+    const { y, z } = arch(MOUTH_CORNER);
+    corner.push(Array.from({ length: 7 }, (_, q) => b.vertex([MOUTH_CORNER, y, z * (1 - q / 3)], [0.3, 0.96], [0.05, 0.015, 0.015], [station(MOUTH_CORNER), jaw, 0, 0])));
   }
-  return b.build(outer);
+  for (let q = 0; q < 6; q++) b.quad(corner[0]![q]!, corner[0]![q + 1]!, corner[1]![q]!, corner[1]![q + 1]!, false);
+  // Shut, the throat is folded on itself, so its normals are given rather than worked out.
+  const throat = b.position.length / 3;
+  for (const side of [1, -1]) {
+    const lines = inner.slice(4).map((x) => {
+      const { deep, y, rise } = arch(x);
+      return Array.from({ length: 6 }, (_, k) => {
+        const t = k / 5;
+        const back = x + 30 * (1 - deep) * Math.sin(Math.PI * t) ** 0.8;
+        return b.vertex([back, y + rise * (2 * t - 1), side * 0.6], [0.3, 0.96], [0.13 - 0.09 * deep, 0.022, 0.022], [station(back), t, 0, 0]);
+      });
+    });
+    for (let i = 0; i < lines.length - 1; i++) for (let k = 0; k < 5; k++) b.quad(lines[i]![k]!, lines[i]![k + 1]!, lines[i + 1]![k]!, lines[i + 1]![k + 1]!, side < 0);
+  }
+  const g = b.build(outer);
+  const count = g.getAttribute('position').count;
+  for (let i = throat; i < count; i++) g.getAttribute('normal').setXYZ(i, 0, 0, i < (throat + count) / 2 ? 1 : -1);
+  return g;
 }
 
 /** Point t (0…1) of a polyline with evenly spaced knots, rounded through them. */

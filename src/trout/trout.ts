@@ -78,7 +78,11 @@ export function createTrout(textures: Skin): { group: Group; rig: Rig } {
       float pale = smoothstep(0.35, 0.8, dot(diffuseColor.rgb, vec3(0.33)));
       vec3 pearl = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.62) + lean * 0.95 + 0.05));
       diffuseColor.rgb *= mix(vec3(1.0), 0.72 + 0.56 * pearl, pale * smoothstep(0.1, 0.75, lean) * 0.55);
-      #include <lights_physical_fragment>`,
+      #include <lights_physical_fragment>
+      // The flesh inside mouth and gills does not shine.
+      float inside = smoothstep(0.7, 0.4, vColor.g);
+      material.clearcoat *= 1.0 - inside;
+      material.specularColor *= 1.0 - 0.85 * inside;`,
     );
   };
 

@@ -106,6 +106,7 @@ export class Motion {
   trick: { name: Trick; t: number; spin: number } | null = null;
   /** Called when the body crosses the surface during a dive: entering or leaving. */
   onSurface: ((entering: boolean) => void) | null = null;
+  onShiver: () => void = () => {};
   /** Height of the pool under the middle of the body when it is at home. */
   waterBelow = -2.4;
 
@@ -133,8 +134,11 @@ export class Motion {
   private breath = 0;
   private yawn = -1;
   private stare = 0;
+  /** How far it has turned its face to you: wanted, and now. */
+  private visiting = 0;
+  private visit = 0;
   private glance = { x: 0, y: 0, until: 0 };
-  private nextGesture = 2.5;
+  private nextGesture = 0.7;
   private later: { at: number; run: () => void }[] = [];
   private newborn = true;
   private readonly nodes = Array.from({ length: NODES }, () => new Vector3());
@@ -282,6 +286,8 @@ export class Motion {
     this.excite = Math.max(0, this.excite - dt * (0.16 + this.excite * 0.3));
     this.sleepy = clamp(this.sleepy + dt * (this.tired ? 0.7 : this.quiet > 26 ? 0.12 : -1.2), 0, 1);
     this.stare = Math.max(0, this.stare - dt);
+    this.visiting = this.quiet < 1 ? 0 : Math.max(0, this.visiting - dt);
+    this.visit += ((this.visiting > 0 ? 1 : 0) - this.visit) * Math.min(1, dt * 3.2);
     const life = this.calm ? 0.45 : 1;
     this.moods(dt);
 
@@ -294,8 +300,8 @@ export class Motion {
     this.push.forEach((s) => s.step(dt));
     // The nose follows the way: up when it climbs.
     this.tilt[0]!.step(dt, clamp(-vx * 0.03, -0.2, 0.2));
-    this.tilt[1]!.step(dt, 0.035 * Math.sin(this.time * 0.53) * life);
-    this.tilt[2]!.step(dt, clamp(-vy * this.facing * 0.1, -0.5, 0.5) + 0.02 * Math.sin(this.time * 0.8 + 1) * life + this.sleepy * 0.1 * this.facing);
+    this.tilt[1]!.step(dt, (0.1 * Math.sin(this.time * 0.53) + 0.05 * Math.sin(this.time * 1.27 + 1)) * life + this.facing * this.visit * 0.62);
+    this.tilt[2]!.step(dt, clamp(-vy * this.facing * 0.1, -0.5, 0.5) + 0.045 * Math.sin(this.time * 0.8 + 1) * life + this.sleepy * 0.1 * this.facing);
 
     // Swimming: a wave that grows towards the tail.
     const beat = 0.55 + 2.7 * Math.max(this.excite * 0.95, hurry) - 0.2 * this.sleepy;
@@ -343,25 +349,41 @@ export class Motion {
 
   /** What it does when nobody touches it. */
   private moods(dt: number) {
-    if (this.quiet < 1.6 || this.trick) return;
+    if (this.quiet < 1.2 || this.trick) return;
     this.nextGesture -= dt;
     if (this.nextGesture > 0) return;
     const r = Math.random();
-    this.nextGesture = 2.2 + Math.random() * 4.2;
-    if (r < 0.36) this.glance = { x: Math.random() * 1.7 - 0.85, y: Math.random() * 1.2 - 0.6, until: this.time + 0.7 + Math.random() };
-    else if (r < 0.62) {
+    this.nextGesture = 1.3 + Math.random() * 2.4;
+    if (r < 0.24) this.glance = { x: Math.random() * 1.8 - 0.9, y: Math.random() * 1.3 - 0.6, until: this.time + 0.7 + Math.random() };
+    else if (r < 0.52) {
+      // A stroke or two of the tail.
       const side = Math.random() < 0.5 ? -1 : 1;
-      this.sideways[0]!.kick(0.2 * side, 0);
-      this.sideways[1]!.kick(0.16 * side, 0);
-      this.after(0.17, () => this.sideways[0]!.kick(-0.26 * side, 0));
-    } else if (r < 0.75) this.stare = 2.2;
-    else if (r < 0.87 && this.quiet > 9) this.yawn = 0;
+      const stroke = (k: number) => {
+        this.sideways[0]!.kick(0.6 * k, 0);
+        this.sideways[1]!.kick(0.32 * k, 0);
+        this.upright[0]!.kick(0.2 * k, 0);
+        this.tilt[1]!.kick(0.26 * k, 0);
+        this.push[0]!.kick(-0.3 * this.facing, 0);
+      };
+      stroke(side);
+      this.after(0.2, () => stroke(-side));
+      if (Math.random() < 0.5) this.after(0.42, () => stroke(side * 0.8));
+    } else if (r < 0.72) {
+      // Turns its face to you and stares.
+      this.visiting = 1.3 + Math.random() * 1.2;
+      this.stare = this.visiting;
+      if (Math.random() < 0.4) this.after(0.9, () => this.jaw.kick(0.2, 0));
+    } else if (r < 0.84 && this.quiet > 7) this.yawn = 0;
     else {
       // A shiver from head to tail.
-      this.twist.kick(0.13, 0);
-      this.after(0.12, () => this.twist.kick(-0.2, 0));
-      this.after(0.25, () => this.twist.kick(0.13, 0));
-      this.fins.forEach((f) => (f.root.v += (Math.random() - 0.5) * 4));
+      [0.4, -0.55, 0.5, -0.4].forEach((k, i) =>
+        this.after(i * 0.11, () => {
+          this.twist.kick(k, 0);
+          this.tilt[0]!.kick(k * 0.5, 0);
+          this.fins.forEach((f) => (f.root.v += (Math.random() - 0.5) * 7));
+          this.onShiver();
+        }),
+      );
     }
   }
 
@@ -429,9 +451,11 @@ export class Motion {
 
   /** Lays the spine out from its bends and turns the whole body. */
   private bones(life: number, hurry: number) {
-    const swim = life * (0.075 + 0.36 * Math.max(this.excite ** 1.5, hurry * 0.75) * (1 - 0.4 * this.sleepy));
+    const swim = life * (0.19 + 0.3 * Math.max(this.excite ** 1.5, hurry * 0.75) * (1 - 0.4 * this.sleepy));
     const lat = this.sideways.map((s, i) => soft(s.x, [1.3, 0.62, 0.26][i]!));
     const ver = this.upright.map((s, i) => soft(s.x, [1.05, 0.44][i]!));
+    // Hovering: the back arches and sinks a little with each stroke.
+    ver[0]! += 0.05 * Math.sin(this.time * 1.1 - 0.7) * life;
     const twist = soft(this.twist.x, 0.7);
     const droop = -0.12 * this.sleepy;
     let x = 0;
@@ -447,8 +471,11 @@ export class Motion {
       const phase = this.swimPhase - s * TAU * 0.92;
       const wide = 0.16 - 0.34 * s + 1.18 * s * s;
       let slopeZ = swim * ((2.36 * s - 0.34) * Math.sin(phase) - wide * TAU * 0.92 * Math.cos(phase));
+      // Seen from the side a real swimming wave hardly shows, so a little of it goes up and down.
+      const lag = phase - 0.7;
+      const wave = 0.5 * swim * ((2.36 * s - 0.34) * Math.sin(lag) - wide * TAU * 0.92 * Math.cos(lag));
       for (let m = 0; m < 3; m++) slopeZ += lat[m]! * SLOPES[m]![i]!;
-      let slopeY = droop * (1 - 2 * s) * 1.6;
+      let slopeY = droop * (1 - 2 * s) * 1.6 + wave;
       for (let m = 0; m < 2; m++) slopeY += ver[m]! * SLOPES[m]![i]!;
       const a = -Math.asin(clamp(slopeZ / LENGTH, -0.92, 0.92));
       const b = Math.asin(clamp(slopeY / LENGTH, -0.92, 0.92));
@@ -470,7 +497,7 @@ export class Motion {
     for (const n of this.nodes) n.set(n.x - mx, n.y - my, n.z - mz);
 
     const e = this.extra;
-    const bob = 0.09 * Math.sin(this.time * 1.1) + 0.035 * Math.sin(this.time * 1.9 + 2);
+    const bob = 0.15 * Math.sin(this.time * 1.1) + 0.05 * Math.sin(this.time * 1.9 + 2);
     this.place.set(
       this.travel[0]!.x + soft(this.push[0]!.x, 0.6) + e.x,
       this.travel[1]!.x + soft(this.push[1]!.x, 0.95) + bob * life - 0.14 * this.sleepy + e.y,
@@ -508,8 +535,8 @@ export class Motion {
       if (n === 5) {
         // The front fins scull.
         const row = this.time * (2.1 + 5 * lively) + (i & 1 ? 1.3 : 0);
-        rest = 0.12 + 0.2 * Math.sin(row) * life + 0.3 * lively;
-        curl = 0.24 * Math.sin(row - 1.1) * life;
+        rest = 0.14 + 0.32 * Math.sin(row) * life + 0.25 * lively;
+        curl = 0.38 * Math.sin(row - 1.1) * life;
         fold = 0.35 * hurry - 0.25 * this.excite;
       } else if (n === 4) {
         rest = 0.06 + 0.1 * Math.sin(this.time * 1.7 + (i & 1 ? 0.8 : 0)) * life + 0.18 * lively;

@@ -56,6 +56,9 @@ export class Stage {
       this.onceUnder?.();
       this.onceUnder = null;
     };
+    this.motion.onShiver = () => {
+      for (let i = 0; i < 5; i++) this.shed(between(1.5, 4));
+    };
     this.drops.onLand = (x, z, size, speed) => {
       this.pool.disturb(x, z, 0.05 + size * 1.7, Math.min(0.2, size * speed * 0.16));
       if (size > 0.03) this.onDrop(size);
