@@ -34,7 +34,7 @@ export class Sound {
     }
     const c = (this.context = new AudioContext({ latencyHint: 'interactive' }));
     const limit = new DynamicsCompressorNode(c, { threshold: -14, knee: 10, ratio: 6, attack: 0.002, release: 0.12 });
-    const volume = new GainNode(c, { gain: 0.8 });
+    const volume = new GainNode(c, { gain: 0.72 });
     limit.connect(volume).connect(c.destination);
     this.out = limit;
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
@@ -84,23 +84,26 @@ export class Sound {
     if (c.state !== 'running' && this.last === t) return;
     this.streak = t - this.last < 0.45 ? this.streak + 1 : 0;
     this.last = t;
-    const off = between(0.92, 1.09);
+    const off = between(0.9, 1.12);
     const head = Math.exp(-(((s - 0.05) / 0.13) ** 2));
     const tail = Math.exp(-(((s - 1.02) / 0.16) ** 2));
-    this.hiss(t, 'bandpass', (1500 + 1500 * tail - 300 * head) * off, 620 * off, 0.7, 0.62 + 0.2 * tail, 0.055 + 0.02 * tail);
-    this.hiss(t + 0.004, 'lowpass', 900 * off, 180, 0.5, 0.42 * (1 - 0.5 * tail), 0.12);
-    this.tone(t, (190 + 90 * head - 20 * h) * off, 58, 0.75 * (1 - 0.45 * tail), 0.13);
-    if (head > 0.4) this.tone(t, 640 * off, 420, 0.16 * head, 0.05, 0.001, 'triangle');
+    // The smack, the flesh behind it, and a moment later the wet skin leaving the finger. Phones cannot play the thud,
+    // so the knock an octave and more above it carries it there.
+    this.hiss(t, 'bandpass', (2100 + 1200 * tail - 500 * head) * off, 900 * off, 0.55, 2.1 + 0.4 * tail, 0.05 + 0.02 * tail);
+    this.hiss(t + 0.003, 'lowpass', 1300 * off, 300, 0.5, 1.5 * (1 - 0.5 * tail), 0.1);
+    this.hiss(t + between(0.02, 0.034), 'bandpass', 560 * off, between(1300, 2300), 3.5, 1.5, 0.075);
+    this.tone(t, (190 + 90 * head - 20 * h) * off, 58, 0.55 * (1 - 0.45 * tail), 0.13);
+    this.tone(t, (760 + 380 * head - 90 * h) * off, 260, 0.5 - 0.2 * tail, 0.06, 0.001, 'triangle');
     // Water squeezed out: a rising blip, higher the longer the streak.
     const step = SCALE[Math.min(SCALE.length - 1, Math.floor(this.streak / 6))]!;
-    const note = 300 * 2 ** (step / 12) * between(0.98, 1.02);
-    this.tone(t + 0.028, note * 0.62, note * 1.55, 0.17, 0.085, 0.012);
-    if (Math.random() < 0.4) this.tone(t + between(0.07, 0.13), note * 1.1, note * 2.1, 0.07, 0.05, 0.008);
+    const note = 440 * 2 ** (step / 12) * between(0.98, 1.02);
+    this.tone(t + 0.028, note * 0.62, note * 1.55, 0.2, 0.085, 0.012);
+    if (Math.random() < 0.4) this.tone(t + between(0.07, 0.13), note * 1.1, note * 2.1, 0.08, 0.05, 0.008);
   }
 
   /** The finger lets go after a squeeze. */
   pop() {
-    if (this.ready) this.tone(this.context!.currentTime, 210, 520, 0.2, 0.07, 0.006);
+    if (this.ready) this.tone(this.context!.currentTime, 380, 1100, 0.24, 0.08, 0.006);
   }
 
   drop(size: number) {
@@ -117,9 +120,10 @@ export class Sound {
   splash(power: number) {
     if (!this.ready) return;
     const t = this.context!.currentTime;
-    this.hiss(t, 'lowpass', 3200, 300, 0.4, 0.6 * power, 0.55);
-    this.hiss(t + 0.03, 'bandpass', 1300, 500, 0.6, 0.35 * power, 0.8);
-    this.tone(t, 120, 42, 0.8 * power, 0.28);
+    this.hiss(t, 'lowpass', 4200, 500, 0.4, 1.3 * power, 0.55);
+    this.hiss(t + 0.03, 'bandpass', 1700, 700, 0.6, 1.1 * power, 0.85);
+    this.tone(t, 120, 42, 0.6 * power, 0.28);
+    this.tone(t, 420, 130, 0.35 * power, 0.12, 0.002, 'triangle');
     for (let i = 0; i < 7; i++) {
       const f = between(380, 1200);
       this.tone(t + between(0.12, 0.7), f, f * 1.8, 0.07, 0.07, 0.01);
