@@ -260,8 +260,8 @@ export class Page {
       return;
     }
     const { me, shown } = this.model;
-    const rows = standings(board.top, me, shown, this.former).map((row) => this.row(row));
-    this.top.replaceChildren(...rows);
+    const rows = standings(board.top, me, shown, this.former);
+    this.top.replaceChildren(...rows.map((row) => this.row(row)));
     // Whoever tapped without a name is not on it, and may not know why.
     $('nameless').hidden = me.name !== null || !shown;
     $('nameless-count').textContent = figure(shown);
