@@ -1,0 +1,7 @@
+{
+  "name": "trout-paint",
+  "private": true,
+  "type": "module",
+  "scripts": { "paint": "node paint.ts" },
+  "dependencies": { "sharp": "^0.35.0" }
+}

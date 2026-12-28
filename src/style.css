@@ -1,0 +1,421 @@
+@font-face {
+  font-family: 'Comic Mono';
+  src: url('/comic-mono.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Comic Mono';
+  font-weight: 700;
+  src: url('/comic-mono-bold.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --ink: #15323a;
+  --soft: #41616a;
+  --paper: #f6faf8;
+  --line: #15323a24;
+  --rose: #b5433f;
+  --edge: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+  color-scheme: light;
+  font: 16px/1.45 'Comic Mono', ui-monospace, 'Comic Sans MS', monospace;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #74a5aa linear-gradient(#d3e8e9, #ebf4f2 48%, #a9cdd0 62%, #74a5aa);
+  -webkit-tap-highlight-color: transparent;
+  /* Fast tapping would mark a word and open the copy menu. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#water {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+  touch-action: none;
+}
+
+#water.over {
+  cursor: pointer;
+}
+
+#water:focus-visible {
+  outline-offset: -8px;
+  border-radius: 14px;
+}
+
+#pool {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+#pool.ready {
+  opacity: 1;
+}
+
+/* Rings on the water until the trout is there. */
+#water::before {
+  content: '';
+  position: absolute;
+  top: 60%;
+  left: 50%;
+  z-index: -1;
+  width: 220px;
+  height: 56px;
+  margin: -28px -110px;
+  border: 2px solid #f6faf8;
+  border-radius: 50%;
+  animation: ring 1.6s ease-out infinite;
+}
+
+#water:has(.ready)::before {
+  animation: none;
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* Safari colours the strip behind the clock like whatever is fixed to the top of the page, a few pixels down. Without
+   this breath of sky it would take the page's own colour, and that is the water's. */
+header {
+  position: fixed;
+  inset: 0 0 auto;
+  background: linear-gradient(var(--sky, #d4e9ea) 8px, transparent 40px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: max(10px, env(safe-area-inset-top)) var(--edge) 0;
+  pointer-events: none;
+}
+
+h1 {
+  font-size: 17px;
+}
+
+#sound {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-right: -12px;
+  pointer-events: auto;
+}
+
+#sound[aria-pressed='true'] .off,
+#sound[aria-pressed='false'] .on {
+  display: none;
+}
+
+#score {
+  position: fixed;
+  inset: max(calc(env(safe-area-inset-top) + 56px), 9.5dvh) 0 auto;
+  text-align: center;
+  pointer-events: none;
+}
+
+#count {
+  --n: 1;
+  display: block;
+  font-weight: 700;
+  font-size: min(clamp(68px, 21vw, 124px), 24dvh, calc((100vw - 36px) / var(--n) / 0.56));
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+#line {
+  min-height: 2.9em;
+  margin-top: 10px;
+  padding: 0 24px;
+  color: var(--soft);
+  text-wrap: balance;
+}
+
+#open {
+  position: fixed;
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 8px));
+  left: 50%;
+  translate: -50% 0;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
+  background: var(--paper);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#open:active,
+form button:active {
+  scale: 0.97;
+}
+
+dialog {
+  width: min(440px, 100vw);
+  max-width: none;
+  max-height: min(760px, 88dvh);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+  color: inherit;
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: #15323a66;
+}
+
+dialog[open] {
+  animation: rise 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+/* On a wide window less of the sky is seen, and it is paler. */
+@media (min-aspect-ratio: 1) {
+  header {
+    --sky: #e8f4f2;
+  }
+}
+
+/* A phone on its side: the number moves to the corner, out of the trout's way. */
+@media (max-height: 480px) and (min-aspect-ratio: 4 / 3) {
+  #score {
+    inset: max(calc(env(safe-area-inset-top) + 58px), 15dvh) auto auto var(--edge);
+    width: 23vw;
+    text-align: left;
+  }
+
+  #count {
+    font-size: min(56px, calc(23vw / var(--n) / 0.56));
+  }
+
+  #line {
+    padding: 0;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  dialog {
+    margin: auto 0 0;
+    border-radius: 18px 18px 0 0;
+  }
+}
+
+.sheet {
+  padding: 0 20px max(20px, env(safe-area-inset-bottom));
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 -20px;
+  padding: 10px 8px 8px 20px;
+  background: var(--paper);
+}
+
+h2 {
+  font-size: 22px;
+  outline: none;
+}
+
+#close {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+
+form {
+  padding: 4px 0 16px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+input {
+  -webkit-user-select: text;
+  user-select: text;
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+}
+
+input::placeholder {
+  color: var(--soft);
+  opacity: 0.8;
+}
+
+form button {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+#problem {
+  color: var(--rose);
+}
+
+#problem:not(:empty) {
+  margin-top: 6px;
+}
+
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: grid;
+  grid-template-columns: 2.6em 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  min-height: 40px;
+  border-top: 1px solid var(--line);
+}
+
+li span:first-child {
+  color: var(--soft);
+}
+
+li span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+li.you {
+  margin: 0 -10px;
+  padding: 0 10px;
+  border-top-color: transparent;
+  border-radius: 10px;
+  background: #f3c9c0;
+  font-weight: 700;
+}
+
+li.you span:first-child {
+  color: inherit;
+}
+
+#total {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+}
+
+details {
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+}
+
+details p {
+  margin-bottom: 10px;
+}
+
+summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+#forget {
+  min-height: 48px;
+  color: var(--rose);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,3 +1,26 @@
 # Tap the Trout
 
 A simple game for simple people: https://tapthetrout.com
+
+One trout, sculpted and animated in the browser with [three.js](https://threejs.org). Tap it. The server counts; your
+count stays with your browser, and a name puts you on the leaderboard.
+
+```sh
+npm install
+npm run dev      # the page; taps count only on a server named by VITE_COUNT, the real one answers the real site alone
+npm run build    # types, tests and the finished page in dist/
+```
+
+| Where | What |
+|---|---|
+| `src/trout/` | the trout: its shape in numbers, the mesh built from them, the bones, and how it moves |
+| `src/stage.ts`, `pool.ts`, `drops.ts` | the scene: camera, light, water |
+| `src/sound.ts` | every sound, made on the spot |
+| `src/count.ts`, `api/me.js` | reporting taps, keeping the unsent ones safe, and remembering who you are |
+| `src/page.ts` | the words, the number and the leaderboard |
+| `tools/` | paints the skin in `public/*.webp` from the drawing (`npm install && npm run paint`) |
+
+Every push to `master` publishes the site. Other branches get a preview address of their own.
+
+The trout is modelled on a drawing by the U.S. Fish and Wildlife Service (public domain). The typeface is
+[Comic Mono](https://dtinth.github.io/comic-mono-font/) by Thai Pangsakulyanont (MIT, `public/comic-mono-license.txt`).
