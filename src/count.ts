@@ -20,9 +20,11 @@ interface Batch {
   /** When the visit began, on the device's clock. */
   began: number;
   taps: Tap[];
-  /** It has been sent at least once, so it must stay as it is. */
+  /** It may have been sent already, so it stays as it is. Whoever sends it again, it counts once. */
   sealed?: boolean;
 }
+/** What a page keeps on the device until the server has answered. */
+type Box = { at: number; boxes: Batch[] };
 export type Say = 'follow' | 'rest' | 'full';
 type Reply = { key?: string; count: number; rank: number; named: boolean; ahead: Me['ahead']; every: number; say?: Say };
 export type NameError = 'taken' | 'length' | 'letters' | 'word' | 'later' | 'offline';
@@ -65,16 +67,9 @@ export class Count {
   ) {
     this.began = now();
     this.me = this.read(ME) ?? nobody();
-    // Taps a former visit could not send. A tab that is still open saves often, so only old boxes are taken over.
+    // Taps a former visit got no answer for.
     const names = Array.from({ length: store.length }, (_, i) => store.key(i)!).filter((k) => k?.startsWith(BOX));
-    for (const name of names) {
-      const box = this.read<{ at: number; boxes: Batch[] }>(name);
-      if (box && this.began - box.at < 20_000 && this.began >= box.at) {
-        setTimeout(() => this.adopt(name), 21_000);
-        continue;
-      }
-      this.adopt(name);
-    }
+    for (const name of names) if (!this.adopt(name)) setTimeout(() => this.adopt(name), 21_000);
     if (this.boxes.length) this.plan(400);
     this.known = this.me.key ? this.copy() : this.recall();
   }
@@ -104,15 +99,18 @@ export class Count {
     this.onChange();
   }
 
+  /** False while another page may still be adding to them. */
   private adopt(name: string) {
-    const box = this.read<{ at: number; boxes: Batch[] }>(name);
-    if (!box || this.now() - box.at < 20_000) return;
+    const box = this.read<Box>(name);
+    const age = this.now() - (box?.at ?? 0);
+    if (box?.boxes.some((b) => !b.sealed) && age >= 0 && age < 20_000) return false;
     this.store.removeItem(name);
-    if (this.now() - box.at > 86_400_000) return;
+    if (!box || age > 86_400_000) return true;
     this.boxes.unshift(...box.boxes.map((b) => ({ ...b, sealed: true })));
     this.save();
     this.onChange();
     this.plan(400);
+    return true;
   }
 
   private read<T>(name: string): T | null {
@@ -156,8 +154,7 @@ export class Count {
   }
 
   /** Writing on every tap would be wasteful, so it happens a few times a second. */
-  private save(at_once = false) {
-    if (at_once) return this.keep();
+  private save() {
     if (this.saving) return;
     this.saving = true;
     setTimeout(() => this.keep(), 300);
@@ -165,7 +162,7 @@ export class Count {
 
   private keep() {
     this.saving = false;
-    if (this.boxes.length) this.write(BOX + this.run, { at: this.now(), boxes: this.boxes });
+    if (this.boxes.length) this.write(BOX + this.run, { at: this.now(), boxes: this.boxes } satisfies Box);
     else this.store.removeItem(BOX + this.run);
   }
 
@@ -182,7 +179,9 @@ export class Count {
 
   /** Before the page goes away. What gets no answer is kept and sent again next time, and never counts twice. */
   leave() {
-    this.save(true);
+    // The next page takes these over at once. If this one comes back, it starts a new batch.
+    for (const box of this.boxes) box.sealed = true;
+    this.keep();
     if (this.boxes.length && !this.busy) void this.send(true);
   }
 
@@ -221,7 +220,7 @@ export class Count {
       wait = Math.max(wait, 10_000);
     }
     this.busy = false;
-    this.save(true);
+    this.keep();
     this.onChange();
     if (this.boxes.length) this.plan(this.boxes.length > 1 && this.online ? Math.min(wait, 1500) : wait);
   }

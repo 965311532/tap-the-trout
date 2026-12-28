@@ -118,6 +118,22 @@ test('taps that could not be sent survive a reload, once', async () => {
   assert.equal(open().shown, 7);
 });
 
+test('taps made just before a reload are there at once, and count once', async () => {
+  const a = open();
+  taps(a, 5);
+  await pass(4000);
+  taps(a, 3);
+  a.leave();
+  const b = open();
+  assert.equal(b.shown, 8);
+  taps(b, 2);
+  // The first page may come back from the browser's memory and go on.
+  taps(a, 1);
+  await pass(60_000);
+  assert.equal(server.count, 11);
+  assert.equal(b.shown, 11);
+});
+
 test('a full server is left alone for as long as it asks', async () => {
   const c = open();
   server.mode = 'busy';
