@@ -1,0 +1,21 @@
+import { ACESFilmicToneMapping, Color, DirectionalLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { FROM, LENGTH, NODES } from './trout/rig';
+import { createTrout, loadSkin, studio } from './trout/trout';
+
+const renderer = new WebGLRenderer({ canvas: document.querySelector('canvas')!, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = ACESFilmicToneMapping;
+const scene = new Scene();
+scene.background = new Color('#d6e6e6');
+scene.environment = studio(renderer);
+const camera = new PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(-4, 2.5, 16);
+camera.lookAt(0.3, 0, 0);
+const key = new DirectionalLight('#fff6ea', 2.2);
+key.position.set(-3, 7, 6);
+scene.add(key);
+const { group, rig } = createTrout(await loadSkin());
+rig.uSpine.value.forEach((v, i) => v.set(FROM + (LENGTH * i) / (NODES - 1), 0, 0, 1));
+scene.add(group);
+renderer.render(scene, camera);

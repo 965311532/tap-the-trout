@@ -1,53 +1,15 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Tap the Trout</title>
+    <meta name="description" content="A simple game for simple people." />
+    <meta name="theme-color" content="#e4efee" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
-    />
-    <title>Tap The Trout</title>
-
-    <!-- Social sharing metadata -->
-    <meta
-      property="og:title"
-      content="Tap The Trout | A simple game for simple people"
-    />
-    <meta
-      name="twitter:title"
-      content="Tap The Trout | A simple game for simple people"
-    />
-    <meta
-      name="description"
-      content="Tap the trout and try to get the highest score"
-    />
-    <meta
-      property="og:description"
-      content="Tap the trout and try to get the highest score"
-    />
-    <meta
-      name="twitter:description"
-      content="Tap the trout and try to get the highest score"
-    />
-    <meta property="og:image" content="/site-preview.png" />
-    <meta name="twitter:image" content="/site-preview.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-
-    <!-- Font -->
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/comic-mono@0.0.1/index.css"
-    />
-    <!-- Plausible -->
-    <script
-      defer
-      data-domain="tapthetrout.com"
-      src="https://plausible.io/js/script.js"
-    ></script>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <canvas id="pool"></canvas>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
