@@ -149,6 +149,16 @@ export class Sound {
     }
   }
 
+  /** One submerged bell, with the upper partials dying away first. */
+  bell() {
+    if (!this.ready) return;
+    const t = this.context!.currentTime + 0.1;
+    this.tone(t, 251, 246, 0.32, 2.3, 0.018);
+    this.tone(t, 506, 494, 0.15, 1.8);
+    this.tone(t, 676, 667, 0.13, 1.5);
+    this.tone(t, 1052, 1026, 0.07, 0.8);
+  }
+
   /** A little run of bubbles; longer for bigger milestones. */
   cheer(notes: number) {
     if (!this.ready) return;

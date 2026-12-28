@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "paint": "node paint.ts",
+    "paint": "node paint.ts && node shore.ts",
     "still": "node still.ts"
   },
   "dependencies": {

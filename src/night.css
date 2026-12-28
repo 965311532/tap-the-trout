@@ -1,0 +1,62 @@
+:root.night {
+  --sky: #080922;
+  --deep: #0c1434;
+  --ink: #f5f6ff;
+  --soft: #d3ddff;
+  color-scheme: dark;
+}
+.night body {
+  background: linear-gradient(var(--sky), #222856 42%, var(--deep));
+}
+.night header {
+  --sky: #080922;
+}
+.night :is(header, #score) {
+  text-shadow: 0 1px 3px #010416, 0 2px 14px #00052d;
+}
+.night #line {
+  color: #fff;
+  text-shadow: 0 1px 3px #010416, 0 0 6px #050725, 0 0 13px #050725;
+}
+.night :is(dialog, nav) {
+  --ink: #eff2ff;
+  --soft: #c3cbea;
+  --paper: #161a38;
+  --rose: #ff9a91;
+  --line: #a4baff36;
+  --wash: #383567;
+}
+.night :is(nav button, dialog) {
+  box-shadow: 0 0 0 1px #b4bcf066, 0 4px 20px #00042c66;
+}
+.night :is(li b, #line b) {
+  color: var(--light);
+}
+.night #rail button:not([aria-pressed='true']) {
+  background: #23284e;
+}
+.night input {
+  background: #0e1330;
+}
+.night #nameless {
+  border-color: #9daadd88;
+}
+
+/* The number sits between the keep and the moon even at five digits. */
+@media (max-aspect-ratio: 1) {
+  .night #score {
+    top: max(calc(env(safe-area-inset-top) + 52px), 13dvh);
+  }
+  .night #count {
+    font-size: min(23vw, 13dvh, calc(72vw / var(--n)));
+    min-height: 12dvh;
+    display: grid;
+    place-items: center;
+    margin-right: 6vw;
+  }
+  .night #line {
+    font-size: min(4.35vw, 17px);
+    padding: 0 15vw;
+    overflow-wrap: anywhere;
+  }
+}

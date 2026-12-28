@@ -5,7 +5,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 /** What the air looks like in a direction; the pool fades into it far away. */
 const HAZE = [0.835, 0.915, 0.895] as const;
 export const haze = new Color(...HAZE);
-const AIR = /* glsl */ `
+export const AIR = /* glsl */ `
 vec3 air(float up) {
   vec3 haze = vec3(${HAZE.join(', ')});
   vec3 high = vec3(0.56, 0.755, 0.775);
@@ -24,7 +24,12 @@ export function createSky() {
     new ShaderMaterial({
       side: BackSide,
       depthWrite: false,
-      vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
+      vertexShader: `varying vec3 d; varying vec4 screen;
+        void main() {
+          d = position;
+          gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0);
+          screen = gl_Position;
+        }`,
       fragmentShader: `varying vec3 d; ${AIR}
         void main() { gl_FragColor = vec4(air(normalize(d).y), 1.0);
         #include <colorspace_fragment>
@@ -62,6 +67,8 @@ export class Pool {
           uWaves: { value: null },
           uArea: { value: new Vector4(-WIDE / 2, -LONG / 2, 1 / WIDE, 1 / LONG) },
           uTime: { value: 0 },
+          uNight: { value: 0 },
+          uGlow: { value: new Color() },
           uDeep: { value: new Color('#2f8d95') },
           uShade: { value: new Vector4() },
         },
@@ -74,6 +81,7 @@ export class Pool {
           }`,
         fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D uWaves;
           uniform vec4 uArea; uniform float uTime; uniform vec3 uDeep; uniform vec4 uShade;
+          uniform float uNight; uniform vec3 uGlow;
           varying vec4 vMirror; varying vec3 vWorld;
           ${AIR}
           // Smooth between the cells, so that rings stay round up close.
@@ -111,7 +119,17 @@ export class Pool {
             vec3 r = reflect(-v, n);
             c += vec3(1.0, 0.98, 0.93) * 0.9 * pow(max(dot(r, normalize(vec3(-0.35, 0.42, -0.84))), 0.0), 240.0);
             c = mix(c, air(0.0), smoothstep(15.0, 40.0, far));
-            gl_FragColor = vec4(c, 0.93);
+            float alpha = 0.93;
+            if (uNight > 0.0) {
+              // From the painted shore towards us. Deep water, broken moonlight and luminous wave crests.
+              float depth = 1.0 - vMirror.y / vMirror.w - 0.47;
+              float luminous = smoothstep(0.012, 0.12, length(slope));
+              vec3 lake = vec3(0.002, 0.005, 0.023) + uGlow * (0.022 + 0.35*luminous);
+              lake += mirror * (0.55 - 0.33*smoothstep(0.0, 0.35, depth));
+              c = mix(c, lake, uNight);
+              alpha = mix(alpha, 0.97*smoothstep(0.0, 0.008, depth), uNight);
+            }
+            gl_FragColor = vec4(c, alpha);
             #include <colorspace_fragment>
           }`,
       },
@@ -122,6 +140,11 @@ export class Pool {
     this.uniforms.uWaves!.value = this.texture;
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.renderOrder = 5;
+  }
+
+  night(amount: number, colour: Color) {
+    this.uniforms.uNight!.value = amount;
+    this.uniforms.uGlow!.value = colour;
   }
 
   /** Middle of the area with waves, under the trout. */

@@ -264,7 +264,7 @@ nav button {
 
 /* Fills up on the way to the next skin. */
 #dress {
-  background: linear-gradient(90deg, #f3c9c0 calc(var(--part, 0) * 100%), transparent 0) var(--paper);
+  background: linear-gradient(90deg, var(--wash, #f3c9c0) calc(var(--part, 0) * 100%), transparent 0) var(--paper);
   transition: --part 0.2s;
 }
 
@@ -472,6 +472,10 @@ li svg {
   color: var(--rose);
 }
 
+li b, #line b {
+  color: var(--colour);
+}
+
 li b {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -483,7 +487,7 @@ li.you {
   padding: 0 10px;
   border-top-color: transparent;
   border-radius: 10px;
-  background: #f3c9c0;
+  background: var(--wash, #f3c9c0);
   font-weight: 700;
 }
 
@@ -505,6 +509,11 @@ li.you span:first-child {
 }
 
 /* ---- Skins ---- */
+#legend:not(:empty) {
+  margin: 0 0 14px;
+  color: var(--soft);
+}
+
 #rail {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -539,7 +548,7 @@ li.you span:first-child {
 }
 
 #rail button[aria-pressed='true'] {
-  background: #f3c9c0;
+  background: var(--wash, #f3c9c0);
   box-shadow: 0 0 0 2px var(--ink);
 }
 
