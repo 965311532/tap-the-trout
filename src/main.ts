@@ -1,5 +1,6 @@
 // Tap the trout: puts the pool, the count and the sound together, and decides when the trout moves on or shows off.
 import { BY, Count, type Say, type Tap } from './count';
+import { device } from './device';
 import { Page } from './page';
 import { Sound } from './sound';
 import { Stage, type Spot } from './stage';
@@ -24,7 +25,7 @@ const MILESTONES: Record<number, [string, Trick]> = {
 
 const water = document.getElementById('water') as HTMLButtonElement;
 const canvas = document.getElementById('pool') as HTMLCanvasElement;
-const count = new Count(SERVER, localStorage);
+const count = new Count(SERVER, device);
 const page = new Page(count, calm);
 const sound = new Sound();
 count.onChange = () => page.show();
@@ -156,6 +157,8 @@ stage.onSplash = (power) => sound.splash(power);
 stage.onDrop = (size) => sound.drop(size);
 addEventListener('pagehide', () => count.leave());
 document.addEventListener('visibilitychange', () => document.hidden && count.leave());
+addEventListener('pageshow', (e) => e.persisted && count.heard(400));
+addEventListener('storage', () => count.heard());
 
 // ---- Time ------------------------------------------------------------------------------------------------------------
 let last = performance.now();

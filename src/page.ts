@@ -130,21 +130,20 @@ export class Page {
   }
 
   private async fill(): Promise<void> {
-    const { me } = this.model;
-    $('who').textContent = me.name ? `You are ${me.name}. Another name?` : 'Put your name on it';
-    $('sign').querySelector('button')!.textContent = me.name ? 'Change' : 'Add me';
+    const { name } = this.model.me;
+    $('who').textContent = name ? `You are ${name}. Another name?` : 'Put your name on it';
+    $('sign').querySelector('button')!.textContent = name ? 'Change' : 'Add me';
     const board = await this.model.board();
     if (!board) {
       $('total').textContent = 'The pond is not answering right now.';
       return;
     }
-    let mine = false;
-    const rows = board.top.map(([name, count], i) => {
-      const you = name === me.name;
-      mine ||= you;
-      return this.row(i + 1, name, you ? Math.max(count, this.model.shown) : count, you);
-    });
-    if (me.name && !mine && me.rank) rows.push(this.row(me.rank, me.name, this.model.shown, true));
+    const { me, shown } = this.model;
+    const list = board.top.map(([name, count]) => (name === me.name ? { name, count: Math.max(count, shown), you: true } : { name, count, you: false }));
+    list.sort((a, b) => b.count - a.count);
+    // A draw shares the place.
+    const rows = list.map(({ name, count, you }) => this.row(list.findIndex((other) => other.count === count) + 1, name, count, you));
+    if (me.name && me.rank && !list.some(({ you }) => you)) rows.push(this.row(me.rank, me.name, shown, true));
     this.top.replaceChildren(...rows);
     $('total').textContent = rows.length ? `${taps(board.taps)} so far, by ${figure(board.players)} ${board.players === 1 ? 'person' : 'people'}.` : 'Nobody yet. It could be you.';
   }

@@ -1,4 +1,6 @@
 // Every sound is made on the spot: a wet slap, a thud under it, and a bubble that climbs while you keep going.
+import { device } from './device';
+
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const MUTED = 'trout-quiet';
 const between = (a: number, b: number) => a + Math.random() * (b - a);
@@ -12,14 +14,14 @@ export class Sound {
   private last = -1;
 
   constructor() {
-    this.quiet = localStorage.getItem(MUTED) === '1';
+    this.quiet = device.getItem(MUTED) === '1';
     // Starting the sound takes a moment that the first tap should not have to pay for.
     if (!this.quiet) this.start();
   }
 
   toggle() {
     this.quiet = !this.quiet;
-    localStorage.setItem(MUTED, this.quiet ? '1' : '0');
+    device.setItem(MUTED, this.quiet ? '1' : '0');
     if (!this.quiet) this.wake();
     return this.quiet;
   }
