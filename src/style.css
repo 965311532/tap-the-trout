@@ -135,6 +135,16 @@ svg {
   transform: scaleY(-0.9);
 }
 
+@media (max-width: 560px) and (orientation: portrait) {
+  #still {
+    top: 62.2dvh;
+  }
+
+  #still img + img {
+    top: min(132%, 26dvh);
+  }
+}
+
 @media (min-aspect-ratio: 66 / 100) {
   #still {
     visibility: hidden;

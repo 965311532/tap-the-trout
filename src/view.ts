@@ -14,14 +14,16 @@ export function view(width: number, height: number) {
   const across = Math.max(7.35 / clamp(1.28 - aspect * 0.5, 0.56, 0.95), 5.4 * aspect);
   const tall = across / aspect;
   const upright = tall > 9;
+  const phone = width <= 560 && width < height;
   return {
     across,
     tall,
     /** Held in a hand: the trout floats below the middle, where the thumb is. */
     upright,
     /** The height the camera looks at. */
-    aim: upright ? tall * 0.085 : tall * 0.025,
-    water: upright ? -2.35 : -1.95,
+    aim: tall * (phone ? 0.125 : upright ? 0.085 : 0.025),
+    // Keep the reflection in view when the browser toolbar leaves less water below the fish.
+    water: phone ? -clamp(tall * 0.14, 1.55, 2.35) : upright ? -2.35 : -1.95,
     /** Where it swims to, from its lowest to its highest. */
     range: upright ? [-0.35, Math.min(1.9, tall * 0.12)] : [-0.35, Math.max(0.2, tall * 0.1)],
     /** Pixels to a unit, at the trout. */

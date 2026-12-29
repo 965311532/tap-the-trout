@@ -1,16 +1,16 @@
-// Every sound is made on the spot: a wet slap, a thud under it, and a bubble that climbs while you keep going.
+// Every sound is made on the spot: a soft squeeze and a little pocket of air escaping.
 import { device, QUIET } from './device';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-/** What each skin (its place in SKINS) adds to a slap: tones from … to … Hz, how loud, how long, and how late. */
+/** What each skin (its place in SKINS) adds to a tap: tones from … to … Hz, how loud, how long, and how late. */
 const VOICES: Record<number, [from: number, to: number, loud: number, fade: number, late: number, kind?: OscillatorType][]> = {
-  3: [[130, 62, 0.16, 0.16, 0, 'sawtooth']],
-  4: [[930, 905, 0.16, 0.6, 0.02]],
-  5: [[1180, 1176, 0.13, 0.5, 0], [2790, 2780, 0.08, 0.32, 0], [4320, 4310, 0.04, 0.2, 0]],
-  6: [[90, 44, 0.4, 0.2, 0, 'triangle']],
-  7: [[1568, 1575, 0.05, 0.5, 0.03], [2349, 2360, 0.05, 0.55, 0.09], [3136, 3150, 0.035, 0.6, 0.15]],
-  8: [[1760, 1758, 0.12, 0.16, 0], [2637, 2634, 0.12, 0.5, 0.07]],
-  9: [[784, 786, 0.08, 0.3, 0.02], [988, 990, 0.08, 0.3, 0.06], [1175, 1177, 0.08, 0.35, 0.1]],
+  3: [[285, 420, 0.13, 0.12, 0.014, 'triangle']],
+  4: [[830, 970, 0.065, 0.28, 0.02]],
+  5: [[1100, 1180, 0.071, 0.23, 0], [2240, 2360, 0.025, 0.16, 0]],
+  6: [[240, 485, 0.14, 0.135, 0.012, 'triangle']],
+  7: [[1568, 1575, 0.038, 0.25, 0.03], [2349, 2360, 0.027, 0.26, 0.09], [3136, 3150, 0.018, 0.2, 0.15]],
+  8: [[1760, 1758, 0.055, 0.13, 0.012], [2637, 2634, 0.035, 0.22, 0.06]],
+  9: [[784, 786, 0.055, 0.2, 0.02], [988, 990, 0.055, 0.2, 0.06], [1175, 1177, 0.045, 0.22, 0.1]],
 };
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -63,7 +63,7 @@ export class Sound {
     return !this.quiet && this.context?.state !== 'closed' && this.context !== null;
   }
 
-  private hiss(at: number, type: BiquadFilterType, from: number, to: number, q: number, loud: number, fade: number) {
+  private hiss(at: number, type: BiquadFilterType, from: number, to: number, q: number, loud: number, fade: number, rise = 0.0015) {
     const c = this.context!;
     const source = new AudioBufferSourceNode(c, { buffer: this.noise, loop: true });
     const filter = new BiquadFilterNode(c, { type, frequency: from, Q: q });
@@ -71,7 +71,7 @@ export class Sound {
     filter.frequency.exponentialRampToValueAtTime(to, at + fade);
     const gain = new GainNode(c, { gain: 0 });
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(loud, at + 0.0015);
+    gain.gain.linearRampToValueAtTime(loud, at + rise);
     gain.gain.exponentialRampToValueAtTime(0.0008, at + fade);
     source.connect(filter).connect(gain).connect(this.out);
     source.start(at, Math.random() * 0.9);
@@ -92,32 +92,33 @@ export class Sound {
     o.stop(at + fade + 0.02);
   }
 
-  /** s: 0 the snout, 1 the tail; a head knocks, a belly thuds, a tail slaps. */
+  /** The belly gives a rounder sound, the snout and tail a brighter one. */
   slap(s: number, h: number) {
     if (!this.ready) return;
     const c = this.context!;
     const t = c.currentTime;
-    // Asleep, one slap may wait; more would all burst out together.
+    // Asleep, one tap may wait; more would all burst out together.
     if (c.state !== 'running' && this.last === t) return;
     this.streak = t - this.last < 0.45 ? this.streak + 1 : 0;
     this.last = t;
     const off = between(0.9, 1.12);
     const head = Math.exp(-(((s - 0.05) / 0.13) ** 2));
     const tail = Math.exp(-(((s - 1.02) / 0.16) ** 2));
-    // The smack, the flesh behind it, and a moment later the wet skin leaving the finger. Phones cannot play the thud,
-    // so the knock an octave and more above it carries it there.
-    this.hiss(t, 'bandpass', (2100 + 1200 * tail - 500 * head) * off, 900 * off, 0.55, 2.1 + 0.4 * tail, 0.05 + 0.02 * tail);
-    this.hiss(t + 0.003, 'lowpass', 1300 * off, 300, 0.5, 1.5 * (1 - 0.5 * tail), 0.1);
-    this.hiss(t + between(0.02, 0.034), 'bandpass', 560 * off, between(1300, 2300), 3.5, 1.5, 0.075);
-    this.tone(t, (190 + 90 * head - 20 * h) * off, 58, 0.55 * (1 - 0.45 * tail), 0.13);
-    this.tone(t, (760 + 380 * head - 90 * h) * off, 260, 0.5 - 0.2 * tail, 0.06, 0.001, 'triangle');
-    for (const [from, to, loud, fade, late, kind] of VOICES[this.skin] ?? []) this.tone(t + late, from * off, to * off, loud, fade, 0.002, kind);
-    if (this.skin === 6) this.hiss(t + 0.04, 'highpass', 5200, 7800, 0.6, 0.35, 0.3);
-    // Water squeezed out: a rising blip, higher the longer the streak.
-    const step = SCALE[Math.min(SCALE.length - 1, Math.floor(this.streak / 6))]!;
-    const note = 440 * 2 ** (step / 12) * between(0.98, 1.02);
-    this.tone(t + 0.028, note * 0.62, note * 1.55, 0.2, 0.085, 0.012);
-    if (Math.random() < 0.4) this.tone(t + between(0.07, 0.13), note * 1.1, note * 2.1, 0.08, 0.05, 0.008);
+    const f = (390 + 70 * head + 105 * tail - 37 * h) * off;
+    // A flurry gets a little higher and quieter, then settles there.
+    const run = Math.min(1, this.streak / 10);
+    const level = 1 - 0.4 * run;
+    const bubble = f * (1 + 0.24 * run);
+    const release = t + between(0.026, 0.045);
+    // Let the wet skin give first. The bubble follows in the range small speakers can play.
+    this.hiss(t, 'bandpass', f * 3.7, 510, 1.8, 1.05 * level, 0.085, 0.009);
+    this.hiss(t + 0.017, 'lowpass', 1150 * off, 450, 1, 0.72 * level, 0.09, 0.012);
+    this.hiss(release, 'bandpass', 680 * off, 2400, 4, 1.1 * level, 0.1, 0.019);
+    this.tone(t, f * 1.26, f * 0.74, 0.245 * level, 0.083, 0.01);
+    this.tone(release, bubble * 0.8, bubble * 2.55, 0.31 * level, 0.105, 0.014);
+    if (Math.random() < 0.6 - 0.3 * run) this.tone(release + between(0.025, 0.058), bubble * 1.45, bubble * 3.45, 0.105 * level, 0.07, 0.009);
+    for (const [from, to, loud, fade, late, kind] of VOICES[this.skin] ?? []) this.tone(t + late, from * off, to * off, loud * level, fade, 0.011, kind);
+    if (this.skin === 6) this.hiss(t + 0.035, 'bandpass', 2400, 4100, 1.8, 0.18 * level, 0.12, 0.014);
   }
 
   /** The finger lets go after a squeeze. */
