@@ -104,11 +104,15 @@ export class Page {
     } else {
       const enter = async () => {
         const code = /^#cup=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(location.hash)?.[1];
-        if (!code || top !== self) return;
+        if (top !== self) return;
+        this.invite = '';
+        if (!code) return;
         await model.ready;
+        if (location.hash !== '#cup=' + code) return;
         this.invite = code;
         this.view = 'cups';
         if (this.skins.open) this.skins.close();
+        if (this.book.open) this.book.close();
         this.open();
       };
       void enter();
@@ -195,8 +199,7 @@ export class Page {
 
   show(tapped = false) {
     const n = this.model?.shown ?? SKINS[this.wardrobe.worn]!.at;
-    const me = this.model?.me;
-    this.journal.show(n, me && 'serial' in me ? me.serial : null);
+    this.journal.show(n, this.model?.me.serial);
     const text = figure(n);
     const changed = this.count.textContent !== text;
     if (changed) {
@@ -231,7 +234,7 @@ export class Page {
   private standing(n: number): (string | Node)[] {
     if (!this.model) return [SKINS[this.wardrobe.worn]!.line || 'Try every skin. Nothing counts here.'];
     const { ahead, rank, name } = this.model.me;
-    if (!n) return ['A simple game for simple people.'];
+    if (!n) return ['Tap to score. Hold to grab. Flick to throw.'];
     if (!this.model.online) return ['No connection. Your taps are safe here.'];
     if (rank === null) return ['\u00a0'];
     if (!ahead) return rank === 1 ? (name ? [icon('i-fish'), ' You are the top trout.'] : ['You would be first. Put your name on it.']) : [`#${figure(rank)}`];
@@ -387,7 +390,7 @@ export class Page {
   }
 
   private scores(top: [string, number][], count = 0, rank: number | null = null) {
-    const name = this.model?.me.name ?? null;
+    const name = this.model ? this.model.me.name : 'You';
     const listed = top.some(([player]) => player === name);
     const rows = standings(top, { name: count || listed ? name : null, rank }, count);
     this.top.replaceChildren(...rows.map((row) => this.row(row)));
@@ -435,10 +438,9 @@ export class Page {
       this.start.disabled = false;
       if (id !== this.request) return;
       if (typeof result === 'string') {
-        if (result === 'gone' || result === 'full') this.clearInvite();
+        if (result === 'gone' || result === 'full' || result === 'limit') this.clearInvite();
         total.textContent = ({ gone: 'That cup has ended.', full: 'That cup is full.', limit: 'Leave a cup first. You can play in five at once.',
           name: 'Choose a public name to play with friends.' } as Record<string, string>)[result] ?? PROBLEMS.offline;
-        if (result === 'limit') this.clearInvite();
         return;
       }
       if (action === 'join') this.clearInvite();
