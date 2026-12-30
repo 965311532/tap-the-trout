@@ -12,9 +12,15 @@
 export type Tap = [t: number, x: number, y: number, hold: number, by: number];
 export const BY = { touch: 0, mouse: 1, pen: 2, keyboard: 3, assistive: 4 } as const;
 
+type Top = [string, number][];
+export type Cup = { code: string; top: Top };
+export type CupAction = 'list' | 'join' | 'create' | 'leave';
+type Month = { top: Top; month: number; count: number; rank: number };
+type Cups = { month: number; cups: Cup[] };
 /** What the server says of somebody: when, on its own clock and never twice at the same time; the count, and up to which tap
  *  of each page load it goes; and how long to wait before the next report. */
 type News = {
+  serial?: number;
   at: number;
   count: number;
   done: Record<string, number>;
@@ -46,6 +52,7 @@ const random = (length: number) => Array.from(crypto.getRandomValues(new Uint8Ar
 const nothing: News = { at: 0, count: 0, done: {}, rank: null, name: null, ahead: null, every: 2500 };
 
 export class Count {
+  readonly ready: Promise<void>;
   /** What the server last said of us. */
   me = nothing;
   /** False while the server cannot be reached. */
@@ -91,7 +98,7 @@ export class Count {
     // does this one see what is just being written, so it leaves alone what may still be in use.
     const needed = this.loads().flatMap(({ run, taps, saved }) => (taps.length || Math.abs(this.now() - saved) < 10 * MINUTE ? LOAD + run : []));
     for (const name of this.names()) if (!needed.includes(name)) this.store.removeItem(name);
-    void this.alone(() => this.report());
+    this.ready = this.alone(() => this.report());
   }
 
   /** Taps not dealt with yet. */
@@ -167,6 +174,36 @@ export class Count {
   async board(): Promise<{ top: [string, number][]; players: number; taps: number } | null> {
     const answer = await this.ask<{ top: [string, number][]; players: number; taps: number }>('/board').catch(() => null);
     return answer?.ok ? answer.body : null;
+  }
+
+  /** Bring this page's taps up to date before reading an uncached competition. */
+  month() {
+    return this.competition<Month>('/month', {});
+  }
+
+  cups(action: CupAction, code?: string) {
+    return this.competition<Cups>('/cups', { action, code });
+  }
+
+  private competition<T>(path: string, args: object) {
+    return this.alone(async () => {
+      try {
+        await this.report();
+        const key = this.key;
+        if (key) {
+          const result = await this.ask<T & { error?: string }>(path, { ...args, key });
+          this.look();
+          if (key === this.key) {
+            if (result.ok) return result.body;
+            if (result.status === 404) return 'gone';
+            if (result.body.error) return result.body.error;
+          }
+        }
+      } catch {
+        // The player can retry. A join that already reached the server is idempotent.
+      }
+      return 'offline';
+    });
   }
 
   // ---- With the server -----------------------------------------------------------------------------------------------

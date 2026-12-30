@@ -1,5 +1,5 @@
 // The words and numbers over the pool, and its two panels: the leaderboard and the skins.
-import type { Count, NameError } from './count';
+import type { Count, Cup, CupAction, NameError } from './count';
 import { SKINS, type Wardrobe } from './skins';
 import { standings, type Row } from './standings';
 
@@ -51,6 +51,14 @@ export class Page {
   private bump: Animation | null = null;
   private said = { text: '', until: 0 };
   private refresh = 0;
+  private view = 'all';
+  private request = 0;
+  private invite = '';
+  private entering = false;
+  private cups: Cup[] = [];
+  private readonly picker = $<HTMLSelectElement>('cups');
+  private readonly notice = $('notice');
+  private readonly start = $<HTMLButtonElement>('start');
   private speak = 0;
   /** Names given up a moment ago: the server's list may still have them. */
   private readonly former = new Set<string>();
@@ -66,11 +74,42 @@ export class Page {
     private readonly wardrobe: Wardrobe,
     private readonly calm: boolean,
   ) {
-    if (model) $('open').addEventListener('click', () => this.open());
-    else {
+    $('open').addEventListener('click', () => this.open());
+    for (const button of document.querySelectorAll<HTMLButtonElement>('#boards button')) {
+      button.addEventListener('click', () => {
+        this.view = button.dataset.view!;
+        this.asking(false);
+        void this.fill();
+      });
+    }
+    $('first-tap').addEventListener('click', () => {
+      this.entering = true;
+      this.board.close();
+      this.say('Tap the trout to enter the cup.', 5);
+    });
+    this.picker.addEventListener('change', () => this.showCup());
+    this.start.addEventListener('click', () => void this.fill('create'));
+    $('copy').addEventListener('click', () => void this.copyLink());
+    $('leave').addEventListener('click', () => {
+      if ($('leave').textContent === 'Leave cup') $('leave').textContent = 'Leave now?';
+      else void this.fill('leave');
+    });
+    if (!model) {
       document.querySelector('h1')!.textContent = 'Preview · tap to advance';
-      $('open').textContent = 'Play for real';
-      $('open').addEventListener('click', () => location.assign('/'));
+      $('rename').hidden = $('board').querySelector('details')!.hidden = true;
+      $('play').hidden = false;
+    } else {
+      const enter = async () => {
+        const code = /^#cup=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(location.hash)?.[1];
+        if (!code || top !== self) return;
+        await model.ready;
+        this.invite = code;
+        this.view = 'cups';
+        if (this.skins.open) this.skins.close();
+        this.open();
+      };
+      void enter();
+      addEventListener('hashchange', enter);
     }
     $('dress').addEventListener('click', () => this.wardrobeOpen());
     for (const panel of [this.board, this.skins]) {
@@ -81,7 +120,10 @@ export class Page {
         if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) panel.close();
       });
       panel.addEventListener('close', () => {
-        clearInterval(this.refresh);
+        if (panel === this.board) {
+          this.request++;
+          clearInterval(this.refresh);
+        }
         this.onOpen(null);
       });
       new ResizeObserver(() => panel.open && this.onOpen(panel.offsetTop)).observe(panel);
@@ -115,6 +157,9 @@ export class Page {
       forget.disabled = true;
       const done = await model?.forget();
       if (done) {
+        this.clearInvite();
+        this.cups = [];
+        this.picker.replaceChildren();
         wardrobe.forget();
         this.onWear(0);
       }
@@ -152,6 +197,12 @@ export class Page {
     const line = performance.now() < this.said.until ? [this.said.text] : this.standing(n);
     if (this.line.textContent !== line.map((part) => (typeof part === 'string' ? part : part.textContent)).join('')) this.line.replaceChildren(...line);
     this.reward(n);
+    if (tapped && this.entering) {
+      this.entering = false;
+      this.view = 'cups';
+      this.open();
+      this.asking(true);
+    }
     if (tapped) {
       // Read out once the tapping pauses.
       clearTimeout(this.speak);
@@ -188,12 +239,15 @@ export class Page {
   }
 
   private open() {
-    this.board.showModal();
+    if (!this.board.open) this.board.showModal();
+    clearInterval(this.refresh);
     this.asking(false);
     $('forget').textContent = 'Forget me';
     delete $('forget').dataset.sure;
     void this.fill();
-    this.refresh = window.setInterval(() => void this.fill(), 20_000);
+    if (this.model) this.refresh = window.setInterval(() => {
+      if (!document.hidden && this.sheet.hidden && !this.start.disabled) void this.fill();
+    }, 60_000);
   }
 
   /** The field for a name is there only when asked for. */
@@ -249,6 +303,10 @@ export class Page {
   private async sign() {
     if (!this.model) return;
     const name = this.name.value.trim();
+    if (!this.model.shown) {
+      this.problem.textContent = 'Tap the trout once before choosing a name.';
+      return;
+    }
     const send = $('sign').querySelector('button')!;
     send.disabled = true;
     const was = this.model.me.name;
@@ -276,15 +334,123 @@ export class Page {
     return li;
   }
 
-  private async fill(): Promise<void> {
-    if (!this.model) return;
+  private clearInvite() {
+    this.invite = '';
+    this.entering = false;
+    if (location.hash.startsWith('#cup=')) history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  private showCup() {
+    this.notice.textContent = '';
+    $('link').hidden = true;
+    $('leave').textContent = 'Leave cup';
+    const cup = this.cups.find((cup) => cup.code === this.picker.value);
+    this.picker.hidden = $('invites').hidden = !cup;
+    if (!cup) {
+      this.top.replaceChildren();
+      $('total').textContent = 'Start a championship and send the link to your friends. Up to 24 players per cup.';
+      return;
+    }
+    this.scores(cup.top);
+    $('total').textContent = 'Your whole month counts. The same friends start again on the first, at midnight UTC.';
+  }
+
+  private async copyLink() {
+    const link = $<HTMLInputElement>('link');
+    link.value = location.origin + '/#cup=' + this.picker.value;
+    try {
+      await navigator.clipboard.writeText(link.value);
+      this.notice.textContent = 'Link copied. Anyone with it can join.';
+    } catch {
+      link.hidden = false;
+      link.select();
+      this.notice.textContent = 'Copy this link to invite your friends.';
+    }
+  }
+
+  private scores(top: [string, number][], count = 0, rank: number | null = null) {
+    const name = this.model?.me.name ?? null;
+    const listed = top.some(([player]) => player === name);
+    const rows = standings(top, { name: count || listed ? name : null, rank }, count);
+    this.top.replaceChildren(...rows.map((row) => this.row(row)));
+  }
+
+  private async fill(action: CupAction = 'list'): Promise<void> {
+    const id = ++this.request;
+    const friends = this.view === 'cups';
+    for (const button of document.querySelectorAll<HTMLButtonElement>('#boards button'))
+      button.setAttribute('aria-pressed', String(button.dataset.view === this.view));
+    this.notice.textContent = '';
+    this.top.replaceChildren();
+    $('total').textContent = 'Checking the lake…';
+    $('first-tap').hidden = $('friends').hidden = $('nameless').hidden = true;
+    if (!this.model) {
+      const mine = SKINS[this.wardrobe.worn]!.at;
+      const example: [string, number][] = [['Minnow', 87], ['Pike', 42], ['You', mine]];
+      if (friends) example.shift();
+      else if (this.view === 'all') example[0]![1] = 8600;
+      this.scores(example.sort((a, b) => b[1] - a[1]));
+      $('total').textContent = friends ? 'Example cup. Start one in the game to invite friends.' : 'Example scores. Nothing counts in preview.';
+      return;
+    }
     const { name } = this.model.me;
     $('who').textContent = name ? 'Your name' : 'Put your name on it';
     this.sheet.querySelector('button')!.textContent = name ? 'Change' : 'Add me';
     $('rename').setAttribute('aria-label', name ? 'Change your name' : 'Put your name on it');
+    const anonymous = (count: number) => {
+      $('nameless').hidden = name !== null || !this.model!.shown;
+      $('nameless-count').textContent = figure(count);
+    };
+    const total = $('total');
+    if (friends) {
+      if (!name) {
+        anonymous(this.model.shown);
+        $('first-tap').hidden = !!this.model.shown;
+        const first = this.model.shown ? 'Choose a public name' : 'Tap the trout once and choose a public name';
+        total.textContent = this.invite ? first + ' to join your friend’s cup.' : first + ' to start a championship with friends.';
+        return;
+      }
+      const code = action === 'leave' ? this.picker.value : this.invite;
+      if (this.invite && action === 'list') action = 'join';
+      this.start.disabled = true;
+      const result = await this.model.cups(action, code);
+      this.start.disabled = false;
+      if (id !== this.request) return;
+      if (typeof result === 'string') {
+        if (result === 'gone' || result === 'full') this.clearInvite();
+        total.textContent = ({ gone: 'That cup has ended.', full: 'That cup is full.', limit: 'Leave a cup first. You can play in five at once.',
+          name: 'Choose a public name to play with friends.' } as Record<string, string>)[result] ?? PROBLEMS.offline;
+        if (result === 'limit') this.clearInvite();
+        return;
+      }
+      if (action === 'join') this.clearInvite();
+      const selected = action === 'join' ? code : action === 'create' ? result.cups[0]?.code : this.picker.value;
+      this.cups = result.cups;
+      this.picker.replaceChildren(...this.cups.map(({ code, top }) =>
+        new Option(`Cup ${code.slice(0, 4).toUpperCase()} · ${top.length}/24`, code, false, code === selected)));
+      this.start.hidden = this.cups.length >= 5;
+      $('friends').hidden = false;
+      this.showCup();
+      if (action === 'join') this.notice.textContent = 'You’re in. Every tap this month counts.';
+      return;
+    }
+    if (this.view === 'month') {
+      const result = await this.model.month();
+      if (id !== this.request) return;
+      if (typeof result === 'string') {
+        total.textContent = PROBLEMS.offline;
+        return;
+      }
+      this.scores(result.top, result.count, result.rank);
+      anonymous(result.count);
+      const month = new Date(result.month).toLocaleString('en', { month: 'long', timeZone: 'UTC' });
+      total.textContent = `${month} · ${taps(result.count)} for you. Back to zero on the first at midnight UTC.`;
+      return;
+    }
     const board = await this.model.board();
+    if (id !== this.request) return;
     if (!board) {
-      $('total').textContent = 'The pond is not answering right now.';
+      total.textContent = 'The pond is not answering right now.';
       return;
     }
     const { me, shown } = this.model;
@@ -295,7 +461,7 @@ export class Page {
     $('nameless-count').textContent = figure(shown);
     // A cached total can be smaller than the scores above it while a new name is being listed.
     const players = Math.max(board.players, rows.length);
-    const total = Math.max(board.taps, rows.reduce((sum, row) => sum + row.count, 0));
-    $('total').textContent = rows.length ? `${taps(total)} so far, by ${figure(players)} ${players === 1 ? 'person' : 'people'}.` : 'Nobody yet. It could be you.';
+    const sum = Math.max(board.taps, rows.reduce((sum, row) => sum + row.count, 0));
+    $('total').textContent = rows.length ? `${taps(sum)} so far, by ${figure(players)} ${players === 1 ? 'person' : 'people'}.` : 'Nobody yet. It could be you.';
   }
 }
