@@ -1,7 +1,8 @@
 // Tap the trout: puts the pool, the count and the sound together, and decides when the trout moves on or shows off.
 // The page is ready at once with a still picture of the trout, and its taps count. The trout itself follows.
-import { BY, Count, type Say, type Tap } from './count';
+import { BY, Count, type Say } from './count';
 import { device, preview } from './device';
+import { Gesture, Landings, QUICK, type Point } from './gesture';
 import { Page } from './page';
 import { SKINS, Wardrobe } from './skins';
 import { Sound } from './sound';
@@ -58,9 +59,9 @@ async function arrive() {
   await made.ready();
   // A phone may take the drawing away while the page sleeps. Starting over loses nothing.
   canvas.addEventListener('webglcontextrestored', () => location.reload());
-  stage = made;
   if (wardrobe.worn) void made.wear(wardrobe.worn).catch(() => {});
   requestAnimationFrame((now) => {
+    stage = made;
     last = now;
     frame(now);
     canvas.classList.add('ready');
@@ -120,7 +121,6 @@ if (count) count.onChange = () => {
 };
 
 // ---- One tap ------------------------------------------------------------------------------------------------------
-const fingers = new Map<number | string, { slot: number; tap: Tap; at: number }>();
 let gone = false;
 let sinceMove = 0;
 let lastMove = performance.now();
@@ -129,14 +129,16 @@ let moveAfter = 170;
 /** When a finger landed or left: on a slow phone the page gets round to it later. (Some browsers have another clock for it.) */
 function when(e: Event) {
   const now = performance.now();
-  return e.timeStamp <= now && e.timeStamp > now - 1000 ? e.timeStamp : now;
+  const at = e.timeStamp > now + 1 ? e.timeStamp - performance.timeOrigin : e.timeStamp;
+  return at > 0 && at <= now + 1 ? at : now;
 }
 
-function tap(spot: Spot, x: number, y: number, by: number, finger: number | string, at: number) {
-  const slot = stage ? stage.tap(spot, x, y) : picture.poke();
+function tap(spot: Spot, x: number, y: number, by: number, at: number, held: number) {
+  if (stage) stage.tap(spot, x, y);
+  else picture.poke();
   if (!count) wardrobe.wear((wardrobe.worn + 1) % SKINS.length);
-  const mine: Tap = count?.tap(by < 3 ? x - innerWidth / 2 : 0, by < 3 ? y - innerHeight / 2 : 0, by, at) ?? [at, x, y, -1, by];
-  fingers.set(finger, { slot, tap: mine, at });
+  const mine = count?.tap(by < 3 ? x - innerWidth / 2 : 0, by < 3 ? y - innerHeight / 2 : 0, by, at);
+  if (mine && by !== BY.assistive) mine[3] = Math.max(0, Math.round(held));
   sound.slap(spot.s, spot.h);
   if (!calm) navigator.vibrate?.(9);
   page.show(true);
@@ -155,15 +157,6 @@ function tap(spot: Spot, x: number, y: number, by: number, finger: number | stri
   if (sinceMove > moveAfter || (sinceMove > 40 && performance.now() - lastMove > 45_000)) moveOn();
 }
 
-function lift(finger: number | string, at = performance.now()) {
-  const held = fingers.get(finger);
-  if (!held) return;
-  fingers.delete(finger);
-  held.tap[3] = Math.max(0, Math.round(at - held.at));
-  stage?.release(held.slot);
-  if (held.tap[3] > 350) sound.pop();
-}
-
 /** Swims somewhere else. Following it is part of the game. */
 function moveOn(least = 0) {
   sinceMove = 0;
@@ -172,50 +165,176 @@ function moveOn(least = 0) {
   stage?.moveOn(least);
 }
 
+// Reserve a place on landing, decide on release. Both ends must touch the visible trout.
+const landings = new Landings();
+const fingers = new Map<number, ReturnType<typeof touch>>();
+let carrying: Gesture | null = null;
+
+const point = (e: PointerEvent): Point => ({ x: e.clientX, y: e.clientY, at: when(e) });
+async function find(x: number, y: number) {
+  if (gone || stage?.submerged) return null;
+  if (!stage) return picture.find(x, y);
+  return stage.find(x, y).catch(() => null);
+}
+
+function touch(e: PointerEvent) {
+  const start = point(e);
+  const { x, y, at } = start;
+  const by = e.pointerType === 'mouse' ? BY.mouse : e.pointerType === 'pen' ? BY.pen : BY.touch;
+  const finger = new Gesture(start, by === BY.touch ? 8 : 4);
+  const finish = landings.reserve();
+  let active = true;
+  let handling = false;
+  let spot: Spot | null = null;
+  const drag = () => {
+    if (!stage || !spot || gone || (carrying && carrying !== finger)) return;
+    if (!carrying) {
+      carrying = finger;
+      stage.grab(spot, x, y);
+    }
+    stage.drag(finger.last.x, finger.last.y);
+  };
+  const handle = () => {
+    clearTimeout(timer);
+    handling = true;
+    finish();
+    drag();
+  };
+  const timer = setTimeout(handle, QUICK);
+  const landed = find(x, y).then((hit) => {
+    if (!active) return;
+    spot = hit;
+    if (!spot) {
+      finish();
+      stage?.ripple(x, y);
+      sound.miss();
+    } else if (handling) drag();
+  });
+  const move = (p: Point) => {
+    finger.move(p);
+    if (handling) drag();
+    else if (!finger.quick) handle();
+  };
+  const drop = (cancel: boolean) => {
+    if (carrying !== finger) return;
+    carrying = null;
+    const speed = finger.velocity();
+    const slap = !cancel && finger.last.at - at < 175 && Math.hypot(speed.x, speed.y) > 320;
+    stage?.letGo(cancel ? 0 : speed.x, cancel ? 0 : speed.y);
+    if (cancel) return;
+    if (slap && spot) {
+      stage?.tap(spot, x, y, 1.15);
+      sound.slap(spot.s, spot.h);
+    } else sound.pop();
+    if (!calm) navigator.vibrate?.(slap ? 15 : 6);
+  };
+  return {
+    move,
+    async lift(p: Point) {
+      clearTimeout(timer);
+      move(p);
+      const end = handling ? null : find(p.x, p.y);
+      await landed;
+      if (handling) return drop(false);
+      const hit = spot;
+      if (hit && await end && !gone) finish(() => tap(hit, x, y, by, at, p.at - at));
+      else finish();
+    },
+    cancel() {
+      active = false;
+      clearTimeout(timer);
+      finish();
+      drop(true);
+    },
+  };
+}
+
 water.addEventListener('pointerdown', (e) => {
-  if (!e.isTrusted || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (!e.isTrusted || e.button !== 0 || gone) return;
   sound.wake();
   stage?.lookAt(e.clientX, e.clientY);
-  // While it shows off, near enough is good enough: nobody loses a tap to a somersault.
-  const slack = stage?.motion.trick ? 150 : e.pointerType === 'touch' ? 22 : 9;
-  const spot = gone ? null : stage ? (stage.submerged ? null : stage.find(e.clientX, e.clientY, slack)) : picture.find(e.clientX, e.clientY);
-  if (spot) return tap(spot, e.clientX, e.clientY, e.pointerType === 'mouse' ? BY.mouse : e.pointerType === 'pen' ? BY.pen : BY.touch, e.pointerId, when(e));
-  stage?.ripple(e.clientX, e.clientY);
-  sound.miss();
+  water.setPointerCapture(e.pointerId);
+  fingers.get(e.pointerId)?.cancel();
+  fingers.set(e.pointerId, touch(e));
 });
-for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) water.addEventListener(end, (e) => lift(e.pointerId, when(e)));
+water.addEventListener('pointerup', (e) => {
+  if (!e.isTrusted) return;
+  const finger = fingers.get(e.pointerId);
+  fingers.delete(e.pointerId);
+  void finger?.lift(point(e));
+});
+for (const end of ['pointercancel', 'lostpointercapture'] as const) water.addEventListener(end, (e) => {
+  fingers.get(e.pointerId)?.cancel();
+  fingers.delete(e.pointerId);
+});
+let hovering = false;
 water.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse' || !stage) return;
-  stage.lookAt(e.clientX, e.clientY);
-  water.classList.toggle('over', stage.find(e.clientX, e.clientY, 9) !== null);
+  if (!e.isTrusted) return;
+  const finger = fingers.get(e.pointerId);
+  if (finger) {
+    for (const sample of e.getCoalescedEvents?.() ?? []) finger.move(point(sample));
+    finger.move(point(e));
+  }
+  if (e.pointerType !== 'mouse') return;
+  stage?.lookAt(e.clientX, e.clientY);
+  if (finger || hovering) return;
+  hovering = true;
+  void find(e.clientX, e.clientY).then((spot) => {
+    water.classList.toggle('over', !!spot);
+    hovering = false;
+  });
 });
 water.addEventListener('contextmenu', (e) => e.preventDefault());
 
-const anywhere = (): Spot => ({ s: 0.12 + Math.random() * 0.8, h: Math.random() * 1.6 - 0.7 });
-function press(by: number, finger: string, at: number) {
-  sound.wake();
-  if (gone || stage?.submerged) return;
-  const spot = anywhere();
+function activate(by: number, at: number, held: number) {
+  if (gone || stage?.submerged || page.reading) return;
+  const spot = { s: 0.18 + Math.random() * 0.5, h: Math.random() - 0.5 };
   const { x, y } = stage?.screenOf(spot) ?? picture.middle();
-  tap(spot, x, y, by, finger, at);
+  tap(spot, x, y, by, at, held);
 }
-// Space and Enter tap from anywhere on the page, from the very first press; holding a key down does not repeat.
+const keys = new Map<string, { at: number; finish: ReturnType<Landings['reserve']>; timer: number }>();
 const isTap = (e: KeyboardEvent) => (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && !page.reading && (e.target === document.body || e.target === water);
 addEventListener('keydown', (e) => {
   if (!e.isTrusted || !isTap(e)) return;
   e.preventDefault();
-  if (!e.repeat) press(BY.keyboard, e.code, when(e));
+  if (e.repeat || keys.has(e.code) || gone || stage?.submerged) return;
+  sound.wake();
+  const finish = landings.reserve();
+  const timer = window.setTimeout(() => {
+    finish();
+    keys.delete(e.code);
+  }, QUICK);
+  keys.set(e.code, { at: when(e), finish, timer });
 });
 addEventListener('keyup', (e) => {
+  if (!e.isTrusted) return;
   if (isTap(e)) e.preventDefault();
-  lift(e.code, when(e));
+  const key = keys.get(e.code);
+  if (!key) return;
+  keys.delete(e.code);
+  clearTimeout(key.timer);
+  const held = when(e) - key.at;
+  key.finish(isTap(e) && held <= QUICK ? () => activate(BY.keyboard, key.at, held) : undefined);
 });
-// A screen reader, a switch or a voice command clicks without a pointer.
+// A screen reader, a switch or a voice command clicks without a pointer or a measurable duration.
 water.addEventListener('click', (e) => {
   if (!e.isTrusted || e.detail !== 0) return;
-  press(BY.assistive, 'assistive', when(e));
-  setTimeout(() => lift('assistive'), 90);
+  sound.wake();
+  const at = when(e);
+  landings.reserve()(() => activate(BY.assistive, at, -1));
 });
+
+function cancel() {
+  for (const finger of fingers.values()) finger.cancel();
+  fingers.clear();
+  for (const key of keys.values()) {
+    clearTimeout(key.timer);
+    key.finish();
+  }
+  keys.clear();
+}
+addEventListener('blur', cancel);
+addEventListener('pagehide', cancel);
 
 // ---- What the server says -------------------------------------------------------------------------------------------
 let lastSay: Say | null = null;
@@ -223,6 +342,7 @@ if (count) count.onSay = (say) => {
   if (say === 'follow') {
     // Under the surface and up again somewhere else. Nothing registers meanwhile.
     gone = true;
+    cancel();
     page.say('Where did it go?', 2.2);
     stage?.dive();
     setTimeout(() => (gone = false), 1600);
@@ -241,7 +361,12 @@ speaker.addEventListener('click', () => {
 heard();
 for (const end of ['pointerup', 'touchend', 'click', 'keyup'] as const) addEventListener(end, () => sound.wake());
 addEventListener('pagehide', () => count?.leave());
-document.addEventListener('visibilitychange', () => (document.hidden ? count?.leave() : count?.heard(400)));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    cancel();
+    count?.leave();
+  } else count?.heard(400);
+});
 addEventListener('pageshow', (e) => e.persisted && count?.heard(400));
 addEventListener('storage', () => count?.heard());
 

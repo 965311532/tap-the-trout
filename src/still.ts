@@ -4,6 +4,8 @@ import { homeOnScreen, STILL } from './view';
 
 export function still(skin: number) {
   const box = document.getElementById('still')!;
+  const image = box.querySelector('img')!;
+  let pixels: Uint8ClampedArray | undefined;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   box.style.setProperty('--skin', SKINS[skin]!.still);
   /** On a phone held upright the style sheet has put it there already. */
@@ -16,16 +18,31 @@ export function still(skin: number) {
   return {
     place,
     middle,
-    remove: () => box.remove(),
-    /** What a point touches, if that is the trout: near enough an ellipse. */
+    remove() {
+      pixels = undefined;
+      box.remove();
+    },
+    // The first image only. Its rectangle follows the squash animation, and the reflection never gets a vote.
     find(x: number, y: number) {
-      const { x: cx, y: cy, unit } = middle();
-      const [dx, dy] = [(x - cx) / (3.7 * unit), (y - cy) / (1.25 * unit)];
-      return dx * dx + dy * dy < 1 ? { s: Math.min(1.1, Math.max(0, (dx + 1) / 2)), h: Math.max(-1, Math.min(1, -dy)) } : null;
+      const { left, top, width, height } = image.getBoundingClientRect();
+      const u = (x - left) / width;
+      const v = (y - top) / height;
+      if (!(u >= 0 && u < 1 && v >= 0 && v < 1) || !image.complete || !image.naturalWidth) return null;
+      const w = image.naturalWidth;
+      const h = image.naturalHeight;
+      if (!pixels) {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        pixels = ctx.getImageData(0, 0, w, h).data;
+      }
+      const alpha = pixels[(Math.floor(v * h) * w + Math.floor(u * w)) * 4 + 3]!;
+      return alpha < 128 ? null : { s: u, h: Math.max(-1, Math.min(1, (0.5 - v) * 4)) };
     },
     poke() {
       if (!calm) box.animate([{ scale: '1.05 0.88' }, { scale: '0.98 1.05', offset: 0.5 }, { scale: '1 1' }], { duration: 260, easing: 'ease-out' });
-      return -1;
     },
   };
 }
