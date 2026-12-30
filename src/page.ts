@@ -1,5 +1,6 @@
-// The words and numbers over the pool, and its two panels: the leaderboard and the skins.
+// The words and numbers over the pool, and the panels over it.
 import type { Count, Cup, CupAction, NameError } from './count';
+import { Journal } from './journal';
 import { SKINS, type Wardrobe } from './skins';
 import { standings, type Row } from './standings';
 
@@ -42,6 +43,8 @@ export class Page {
   private readonly count = $<HTMLOutputElement>('count');
   private readonly line = $('line');
   private readonly spoken = $('spoken');
+  readonly journal = new Journal();
+  private readonly book = $<HTMLDialogElement>('journal');
   private readonly board = $<HTMLDialogElement>('board');
   private readonly skins = $<HTMLDialogElement>('skins');
   private readonly sheet = $('sign');
@@ -112,7 +115,13 @@ export class Page {
       addEventListener('hashchange', enter);
     }
     $('dress').addEventListener('click', () => this.wardrobeOpen());
-    for (const panel of [this.board, this.skins]) {
+    this.journal.start((line) => this.say(line, 4));
+    $('today').addEventListener('click', () => {
+      this.journal.read();
+      this.book.showModal();
+      this.book.scrollTop = 0;
+    });
+    for (const panel of [this.board, this.skins, this.book]) {
       panel.querySelector('.close')!.addEventListener('click', () => panel.close());
       panel.addEventListener('click', (e) => {
         if (e.target !== panel) return;
@@ -160,6 +169,8 @@ export class Page {
         this.clearInvite();
         this.cups = [];
         this.picker.replaceChildren();
+        this.journal.forget();
+        this.said.until = 0;
         wardrobe.forget();
         this.onWear(0);
       }
@@ -172,7 +183,7 @@ export class Page {
   }
 
   get reading() {
-    return this.board.open || this.skins.open;
+    return this.board.open || this.skins.open || this.book.open;
   }
 
   /** Something to say for a few seconds, instead of the standing. */
@@ -184,8 +195,11 @@ export class Page {
 
   show(tapped = false) {
     const n = this.model?.shown ?? SKINS[this.wardrobe.worn]!.at;
+    const me = this.model?.me;
+    this.journal.show(n, me && 'serial' in me ? me.serial : null);
     const text = figure(n);
-    if (this.count.textContent !== text) {
+    const changed = this.count.textContent !== text;
+    if (changed) {
       this.count.textContent = text;
       this.count.style.setProperty('--n', String(text.length));
     }
@@ -193,6 +207,10 @@ export class Page {
       this.bump?.cancel();
       const lean = (Math.random() - 0.5) * 5;
       this.bump = this.count.animate([{ transform: `scale(1.13) rotate(${lean}deg)` }, { transform: `scale(0.985) rotate(${-lean * 0.3}deg)`, offset: 0.55 }, { transform: 'none' }], { duration: 240, easing: 'ease-out' });
+    }
+    if (tapped && changed && this.model) {
+      const clue = this.journal.speak(n, performance.now() < this.said.until);
+      if (clue) this.say(clue, 4);
     }
     const line = performance.now() < this.said.until ? [this.said.text] : this.standing(n);
     if (this.line.textContent !== line.map((part) => (typeof part === 'string' ? part : part.textContent)).join('')) this.line.replaceChildren(...line);

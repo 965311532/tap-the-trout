@@ -12,6 +12,7 @@ export type Skin = {
   /** Makes the still picture, shown until the trout is there, look roughly like it. */
   still: string;
 };
+export const PRO = 1_000_000;
 export const SKINS: Skin[] = [
   { name: 'Original', at: 0, line: '', drops: ['#ffffff', 0], still: 'none' },
   { name: 'Briar', at: 25, line: 'A bell rings under the lake.', drops: ['#ff9db0', 0.55], still: 'sepia(1) hue-rotate(-55deg) saturate(2.4) brightness(0.95)' },
@@ -23,6 +24,11 @@ export const SKINS: Skin[] = [
   { name: 'Astral', at: 5000, line: 'The stars remember his shape.', drops: ['#b48cff', 0.85], still: 'brightness(0.3) sepia(1) hue-rotate(210deg) saturate(3)' },
   { name: 'Crown', at: 10_000, line: 'There’s the crown. Bit small.', drops: ['#ffc93a', 0.95], still: 'sepia(1) saturate(3.2) brightness(1.05)' },
   { name: 'Monarch', at: 25_000, line: 'Long live the trout.', drops: ['#ff8ae0', 0.6], still: 'saturate(3) hue-rotate(40deg)' },
+  { name: 'Orbit', at: 50_000, line: 'Something circles the crown.', drops: ['#9dfbff', 0.9], still: 'grayscale(1) brightness(0.65) sepia(1) hue-rotate(135deg)' },
+  { name: 'Tide', at: 100_000, line: 'The stairs come up for air.', drops: ['#00efba', 0.9], still: 'sepia(1) hue-rotate(115deg) saturate(3)' },
+  { name: 'Bloom', at: 250_000, line: 'Roses in the king’s boots. Still growing.', drops: ['#ff4a99', 0.9], still: 'sepia(1) hue-rotate(-65deg) saturate(4)' },
+  { name: 'Comet', at: 500_000, line: 'Look up. Another one is falling.', drops: ['#c5adff', 0.95], still: 'sepia(1) hue-rotate(205deg) saturate(3)' },
+  { name: 'Sun', at: PRO, line: 'Pro tapper. The king wants your autograph.', drops: ['#ffcf55', 1], still: 'sepia(1) saturate(5) brightness(1.3)' },
 ];
 
 const KEPT = 'skin';
@@ -59,7 +65,7 @@ export class Wardrobe {
   }
 
   wear(skin: number) {
-    if (skin > this.best) return;
+    if (skin > this.best || !this.best) return;
     this.worn = skin;
     this.store.setItem(KEPT, JSON.stringify({ best: this.best, worn: skin }));
   }

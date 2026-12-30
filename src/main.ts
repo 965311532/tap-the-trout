@@ -3,6 +3,7 @@
 import { BY, Count, type Say } from './count';
 import { device, preview } from './device';
 import { Gesture, Landings, QUICK, type Point } from './gesture';
+import { LAKE } from './lake';
 import { Page } from './page';
 import { SKINS, Wardrobe } from './skins';
 import { Sound } from './sound';
@@ -52,6 +53,8 @@ async function arrive() {
   // Give queued taps a turn between the module, the mesh and the shader compiler.
   await new Promise(requestAnimationFrame);
   const made = new Stage(canvas, { skin: skin!, relief: relief!, fins: fins! }, calm);
+  page.journal.paint = (number, worn) => made.marks.set(number, worn);
+  page.journal.dress();
   made.onSplash = (power) => sound.splash(power);
   made.onDrop = (size) => sound.drop(size);
   made.resize(innerWidth, innerHeight);
@@ -368,7 +371,7 @@ document.addEventListener('visibilitychange', () => {
   } else count?.heard(400);
 });
 addEventListener('pageshow', (e) => e.persisted && count?.heard(400));
-addEventListener('storage', () => count?.heard());
+addEventListener('storage', (event) => { if (event.key !== LAKE) count?.heard(); });
 
 // ---- Time ------------------------------------------------------------------------------------------------------------
 let last = performance.now();

@@ -7,7 +7,7 @@ import mist from './mist.webp';
 import './night.css';
 
 type Sky = ReturnType<typeof createSky>;
-const moons = ['#ffffff', '#ff8599', '#b2a1ff', '#759dff', '#46eaff', '#c4e7ff', '#ff5327', '#ac77ff', '#ffbe50', '#70ffda'];
+const moons = ['#ffffff', '#ff8599', '#b2a1ff', '#759dff', '#46eaff', '#c4e7ff', '#ff5327', '#ac77ff', '#ffbe50', '#70ffda', '#9deaff', '#34ffbe', '#ff86c1', '#bf99ff', '#ffd860'];
 
 export class Night {
   static async load(sky: Sky, key: DirectionalLight, pool: Pool, calm: boolean) {

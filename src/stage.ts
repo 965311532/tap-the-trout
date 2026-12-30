@@ -5,6 +5,7 @@ import { Drops } from './drops';
 import { createSky, haze, Pool } from './pool';
 import { clamp, Motion, type Trick } from './trout/motion';
 import { picker } from './trout/touch';
+import { Marks } from './trout/marks';
 import { createTrout, createWorn, studio, type Paint } from './trout/trout';
 import { SKINS } from './skins';
 import { DISTANCE, HOME, homeOnScreen, PITCH, view, type View } from './view';
@@ -21,6 +22,7 @@ export interface Spot {
 
 export class Stage {
   readonly motion: Motion;
+  readonly marks = new Marks();
   /** Half the size of the world you can see around the trout. */
   readonly room = { x: 6, y: 4 };
   private readonly renderer: WebGLRenderer;
@@ -68,7 +70,7 @@ export class Stage {
     this.scene.background = haze;
     const key = this.key;
     key.position.set(-3.5, 7, 6);
-    const { group, rig, dressed } = createTrout(paint);
+    const { group, rig, dressed } = createTrout(paint, this.marks);
     this.trout = group;
     this.touch = picker(group, rig);
     this.rig = rig;

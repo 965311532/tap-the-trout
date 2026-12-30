@@ -29,9 +29,14 @@
       <canvas id="pool"></canvas>
     </button>
     <div id="bed"></div>
+    <div id="shooting-star" aria-hidden="true"></div>
 
     <header>
-      <h1>Tap the trout</h1>
+      <div>
+        <h1>Tap the trout</h1>
+        <b id="plaque" hidden>Pro tapper</b>
+      </div>
+      <button id="today" type="button" aria-haspopup="dialog" aria-controls="journal"><span class="pearl"></span>Today</button>
       <button id="sound" type="button" aria-label="Sound" aria-pressed="true">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M11 5 6 9H3v6h3l5 4z" />
@@ -51,6 +56,27 @@
       <button id="open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cup" /></svg>Leaderboard</button>
       <button id="dress" type="button" aria-describedby="next"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-fish" /></svg><span id="next">Skins</span></button>
     </nav>
+
+    <dialog id="journal" aria-labelledby="number">
+      <div class="sheet">
+        <div class="bar">
+          <h2 id="number" tabindex="-1" autofocus>Your trout</h2>
+          <button class="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+        <h3>Pearl of the day</h3>
+        <p id="pearl"></p>
+        <div class="present">
+          <span class="pearl"></span>
+          <label><b id="gift"></b><select id="gifts" aria-label="Gift to wear"></select></label>
+        </div>
+        <p id="midnight">New gift and pearl at 00:00 UTC.</p>
+        <div class="chapters">
+          <h3>Story</h3>
+          <p id="more"></p>
+        </div>
+        <div id="tale"></div>
+      </div>
+    </dialog>
 
     <dialog id="skins" aria-labelledby="skins-title">
       <div class="sheet">
@@ -107,7 +133,7 @@
         <details>
           <summary>What is kept about you</summary>
           <p>
-            In this browser: a random key that stands for you, your latest taps, skins, trout number and lake gifts. A cookie has a copy of the key, because
+            In this browser: a random key that stands for you, your latest taps, skins, trout number, gifts and last gift day. A cookie has a copy of the key, because
             some browsers forget everything else after a week. On another device, or after clearing this browser, you start
             from zero.
           </p>

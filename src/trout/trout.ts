@@ -1,5 +1,6 @@
 // The trout you see: three skins (body, fins, eyes) over one rig.
 import { BackSide, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, type Material, type WebGLRenderer } from 'three';
+import type { Marks } from './marks';
 import { bodyGeometry, eyeGeometry, finGeometry } from './mesh';
 import { createRig, follow, type Rig } from './rig';
 
@@ -70,18 +71,18 @@ function wear(shader: Program, worn: Worn, dress: string, bare: string) {
   );
 }
 
-export function createTrout(paint: Paint) {
+export function createTrout(paint: Paint, marks?: Marks) {
   const rig = createRig();
   const group = new Group();
   const maps = { skin: texture(paint.skin, true), relief: texture(paint.relief, false), fins: texture(paint.fins, true) };
-  const { body, fins, eyes } = materials(maps, rig);
+  const { body, fins, eyes } = materials(maps, rig, marks);
   for (const mesh of [new Mesh(bodyGeometry(), body), new Mesh(eyeGeometry(), eyes), new Mesh(finGeometry(), fins)]) {
     mesh.frustumCulled = false;
     group.add(mesh);
   }
   /** The same trout able to wear skins: a second pair of materials, for whoever has one. */
   const dressed = (worn: Worn, dress: string) => {
-    const more = materials(maps, rig, { worn, dress });
+    const more = materials(maps, rig, marks, { worn, dress });
     const copy = new Group();
     const all = group.children as Mesh[];
     [more.body, null, more.fins].forEach((material, i) => material && copy.add(Object.assign(new Mesh(all[i]!.geometry, material), { frustumCulled: false })));
@@ -92,7 +93,7 @@ export function createTrout(paint: Paint) {
 }
 
 type Maps = Record<keyof Paint, Texture>;
-function materials(textures: Maps, rig: Rig, skins?: { worn: Worn; dress: string }) {
+function materials(textures: Maps, rig: Rig, marks?: Marks, skins?: { worn: Worn; dress: string }) {
   const body = new MeshPhysicalMaterial({
     map: textures.skin,
     bumpMap: textures.relief,
@@ -106,6 +107,7 @@ function materials(textures: Maps, rig: Rig, skins?: { worn: Worn; dress: string
   body.onBeforeCompile = (shader) => {
     follow(shader, rig, 'body');
     if (skins) wear(shader, skins.worn, skins.dress, 'smoothstep(0.7, 0.4, vColor.g)');
+    marks?.paint(shader, !!skins);
     // Mother of pearl: the pale flank turns from rose to green as it leans away.
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_physical_fragment>',
