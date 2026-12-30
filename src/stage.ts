@@ -4,6 +4,8 @@ import type { Night } from './night';
 import { Drops } from './drops';
 import { createSky, haze, Pool } from './pool';
 import { clamp, Motion, type Trick } from './trout/motion';
+import { picker } from './trout/touch';
+import { Marks } from './trout/marks';
 import { createTrout, createWorn, studio, type Paint } from './trout/trout';
 import { SKINS } from './skins';
 import { DISTANCE, HOME, homeOnScreen, PITCH, view, type View } from './view';
@@ -20,6 +22,7 @@ export interface Spot {
 
 export class Stage {
   readonly motion: Motion;
+  readonly marks = new Marks();
   /** Half the size of the world you can see around the trout. */
   readonly room = { x: 6, y: 4 };
   private readonly renderer: WebGLRenderer;
@@ -32,6 +35,7 @@ export class Stage {
   private night?: Night;
   private loading?: Promise<void>;
   private readonly trout: Group;
+  private readonly touch: ReturnType<typeof picker>;
   private readonly rig: ReturnType<typeof createTrout>['rig'];
   private crown?: (skin: number) => void;
   private gold?: Promise<void>;
@@ -66,8 +70,9 @@ export class Stage {
     this.scene.background = haze;
     const key = this.key;
     key.position.set(-3.5, 7, 6);
-    const { group, rig, dressed } = createTrout(paint);
+    const { group, rig, dressed } = createTrout(paint, this.marks);
     this.trout = group;
+    this.touch = picker(group, rig);
     this.rig = rig;
     this.dressed = dressed;
     this.pool = new Pool(4);
@@ -80,6 +85,7 @@ export class Stage {
       this.onceUnder?.();
       this.onceUnder = null;
     };
+    this.motion.onBounce = (power) => this.splash(power);
     this.motion.onShiver = () => {
       for (let i = 0; i < 5; i++) this.shed(between(1.5, 4));
     };
@@ -106,6 +112,8 @@ export class Stage {
     this.pool.place(water, 1.2);
     this.drops.water = water;
     this.motion.waterBelow = water;
+    this.motion.edge = this.room.x - 0.85;
+    this.motion.ceiling = aim + this.room.y - 1;
     // Same place after a small change, such as a phone's address bar folding away.
     if (!this.placed) this.motion.home.set(HOME, 0, 0);
     else if (Math.abs(this.motion.home.x) > Math.max(0.5, this.room.x - 3.75)) this.motion.home.x = HOME * this.motion.facing;
@@ -141,7 +149,7 @@ export class Stage {
     }
   }
   ready() {
-    return this.prepare(this.scene);
+    return Promise.all([this.prepare(this.scene), this.touch.prepare(this.renderer)]);
   }
 
   /** Fetches the skins. Later than the trout, which can do without. */
@@ -227,47 +235,13 @@ export class Stage {
     this.pool.resize(this.width * ratio * 0.5, this.height * ratio * 0.5);
   }
 
-  /** What a point of the screen touches, in CSS pixels, with some slack for fingers. */
-  find(x: number, y: number, slack: number): Spot | null {
-    this.camera.updateMatrixWorld();
-    const flat = (v: Vector3) => {
-      v.project(this.camera);
-      return v.set((v.x * 0.5 + 0.5) * this.width, (0.5 - v.y * 0.5) * this.height, 0);
-    };
-    const line = this.motion.outline(this.line);
-    let best: Spot | null = null;
-    let nearest = Infinity;
-    for (const o of line) {
-      flat(o.axis);
-      flat(o.back);
-      flat(o.belly);
-    }
-    for (let i = 0; i < line.length - 1; i++) {
-      const a = line[i]!;
-      const b = line[i + 1]!;
-      const dx = b.axis.x - a.axis.x;
-      const dy = b.axis.y - a.axis.y;
-      const t = clamp(((x - a.axis.x) * dx + (y - a.axis.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-      const px = x - a.axis.x - dx * t;
-      const py = y - a.axis.y - dy * t;
-      const away = Math.hypot(px, py);
-      const bx = a.back.x + (b.back.x - a.back.x) * t - (a.axis.x + dx * t);
-      const by = a.back.y + (b.back.y - a.back.y) * t - (a.axis.y + dy * t);
-      const above = px * bx + py * by > 0;
-      const lx = a.belly.x + (b.belly.x - a.belly.x) * t - (a.axis.x + dx * t);
-      const ly = a.belly.y + (b.belly.y - a.belly.y) * t - (a.axis.y + dy * t);
-      const radius = Math.max(6, above ? Math.hypot(bx, by) : Math.hypot(lx, ly));
-      const over = away - radius;
-      if (over > slack || over / radius >= nearest) continue;
-      nearest = over / radius;
-      best = { s: ((i + t) / (line.length - 1)) * 1.115, h: clamp(away / radius, 0, 1) * (above ? 1 : -1) };
-    }
-    return best;
+  find(x: number, y: number): Promise<Spot | null> {
+    return this.touch.find(this.renderer, this.camera, x, y, this.drops.water);
   }
 
   /** A finger lands on the trout. */
-  tap(spot: Spot, x: number, y: number, power = 1): number {
-    const slot = this.motion.press(spot.s, spot.h, power);
+  tap(spot: Spot, x: number, y: number, power = 1) {
+    this.motion.release(this.motion.press(spot.s, spot.h, power));
     const calm = this.motion.calm;
     const p = this.under(x, y);
     // Water jumps off the wet back over the finger, and a fine spray bursts from under it.
@@ -286,11 +260,25 @@ export class Stage {
     }
     // The shove also reaches the pool below.
     this.pool.disturb(p.x, 0.4, 0.55, 0.035 * power);
-    return slot;
   }
 
-  release(slot: number) {
-    this.motion.release(slot);
+  grab(spot: Spot, x: number, y: number) {
+    const p = this.under(x, y);
+    const slot = this.motion.press(spot.s, spot.h, 0.45);
+    this.motion.grab(slot, p.x, p.y);
+  }
+
+  drag(x: number, y: number) {
+    const p = this.under(x, y);
+    this.motion.drag(p.x, p.y);
+  }
+
+  letGo(vx: number, vy: number) {
+    const unit = this.view.unit;
+    this.motion.letGo(vx / unit, -vy / unit);
+    if (!this.motion.calm && Math.hypot(vx, vy) > 5 * unit) {
+      for (let i = 0; i < 9; i++) this.shed(between(1, 5));
+    }
   }
 
   /** It cannot be touched while it is under water. */

@@ -102,11 +102,39 @@ void wear(int skin, vec3 p, float spot, float grain, inout vec3 c, inout float r
     vec3 s = q * 14.0;
     float h = hash31(floor(s));
     glow = vec3(1.0, 0.85, 0.5) * step(0.9, h) * smoothstep(0.35, 0.0, length(fract(s) - 0.5)) * pow(max(0.0, sin(uClock * 1.6 + h * 200.0)), 12.0) * 2.0;
-  } else { // Monarch
+  } else if (skin == 9) { // Monarch
     vec3 band = 0.5 + 0.5 * cos(6.2832 * (p.x * 0.17 - p.y * 0.22 - uClock * 0.13 + vec3(0.0, 0.33, 0.67)));
     c = pow(band, vec3(1.4)) * grain;
     c = mix(c, vec3(1.0), spot * 0.9);
     glow = pow(band, vec3(1.8)) * (0.12 + 0.35 * uHeat);
+  } else if (skin == 10) { // Orbit: luminous rings round a dark planet
+    float orbit = abs(sin(4.0 * p.x + 2.5 * p.y + 0.55 * sin(p.x * 2.0 + uClock)));
+    float ring = 1.0 - smoothstep(0.04, 0.22, orbit);
+    c = mix(vec3(0.04, 0.09, 0.16), vec3(0.003, 0.006, 0.03), back) * grain;
+    glow = vec3(0.18, 0.83, 1.0) * (ring + 0.14 * spot) * (1.0 + uHeat);
+    metal = 0.55;
+  } else if (skin == 11) { // Tide: lines of foam on green glass
+    float wave = p.y * 6.0 + 1.3 * sin(p.x * 2.5 - uClock) + clouds(q * 3.0) * 2.5;
+    float foam = smoothstep(0.82, 1.0, sin(wave));
+    c = mix(vec3(0.01, 0.92, 0.58), vec3(0.0, 0.045, 0.11), back) * grain;
+    glow = vec3(0.52, 1.0, 0.88) * foam * (0.7 + uHeat);
+    rough = 0.14;
+  } else if (skin == 12) { // Bloom: whorls of coral petals
+    float petal = clouds(q * 2.4 + 0.12 * uHeat);
+    c = mix(vec3(0.2, 0.003, 0.06), vec3(1.0, 0.24, 0.42), smoothstep(0.34, 0.53, petal));
+    c = mix(c, vec3(1.0, 0.83, 0.62), smoothstep(0.56, 0.61, petal)) * grain;
+    glow = vec3(1.0, 0.1, 0.25) * smoothstep(0.76, 1.0, cos(petal * 45.0)) * (0.26 + 0.7 * uHeat);
+  } else if (skin == 13) { // Comet: long trails of light blowing back from the nose
+    float trail = cloud(q * vec3(1.2, 17.0, 4.0) - vec3(uClock * 1.8, 0.0, 0.0));
+    c = mix(vec3(0.07, 0.01, 0.21), vec3(0.38, 0.08, 0.86), trail) * grain;
+    glow = mix(vec3(0.35, 0.62, 1.0), vec3(1.0, 0.6, 0.9), back) * (smoothstep(0.6, 0.84, trail) + 1.0 - smoothstep(-3.2, -1.7, p.x)) * (1.6 + uHeat);
+  } else { // Sun: a white-hot heart under plates of gold
+    float fire = clouds(q * 3.0 + vec3(0.0, -uClock * 0.6, 0.0));
+    c = mix(vec3(0.92, 0.12, 0.005), vec3(1.0, 0.64, 0.08), fire) * grain;
+    glow = vec3(1.0, 0.52, 0.08) * (0.2 + smoothstep(0.45, 0.68, fire) * (1.25 + uHeat));
+    glow += vec3(1.0, 0.9, 0.52) * spot;
+    metal = 0.82;
+    rough = 0.18;
   }
 }
 /** The new skin runs from the snout to the tail behind a bright edge. */

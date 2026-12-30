@@ -139,11 +139,13 @@ void pose(inout vec3 p, inout vec3 n) {
 
 const POSES = { body: BODY, fin: FIN, eye: EYE };
 
+export const poseShader = (part: keyof typeof POSES) => HEAD + POSES[part];
+
 /** Teaches one of three's materials to follow the rig. */
 export function follow(shader: WebGLProgramParametersWithUniforms, rig: Rig, part: keyof typeof POSES, more: Record<string, IUniform> = {}) {
   Object.assign(shader.uniforms, rig, more);
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\n${HEAD}${POSES[part]}`)
+    .replace('#include <common>', `#include <common>\n${poseShader(part)}`)
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;\nvec3 posed = position;\npose(posed, objectNormal);')
     .replace('#include <begin_vertex>', 'vec3 transformed = posed;');
 }

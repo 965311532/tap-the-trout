@@ -614,3 +614,66 @@ summary {
     transition: none !important;
   }
 }
+
+/* Scoreboards share a single sheet and name. */
+#boards, .cup-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+#boards {
+  gap: 0;
+  background: var(--line);
+  padding: 3px;
+  border-radius: 14px;
+}
+#boards button, .cup-actions button, #cups {
+  min-height: 44px;
+  border-radius: 11px;
+  padding: 0 8px;
+  font-size: min(14px, 4vw);
+  white-space: nowrap;
+}
+#boards button {
+  flex: 1;
+}
+#boards [aria-pressed=true] {
+  background: var(--paper);
+  font-weight: bold;
+  box-shadow: 0 1px 4px #15323a24;
+}
+#cups, #copy, #link {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  color: inherit;
+  font-family: inherit;
+}
+#cups {
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+#first-tap {
+  width: 100%;
+  min-height: 46px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+}
+#start, #copy, #first-tap {
+  padding: 0 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: bold;
+}
+#cups[hidden] + #start {
+  flex: 1;
+}
+#leave {
+  color: var(--rose);
+}
+#notice:not(:empty), #play {
+  display: block;
+  padding: 8px 0 14px;
+  color: var(--soft);
+}

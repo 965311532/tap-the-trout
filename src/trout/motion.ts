@@ -257,8 +257,122 @@ export class Motion {
     dent.held = 0;
   }
 
+  // Hold the point that was touched. Pulling across the arm from centre to finger turns
+  // the fish, and gravity gradually swings the heavy end underneath the grip.
+  private grip?: { slot: number; x: number; y: number; armX: number; armY: number };
+  private spin = 0;
+  private omega = 0;
+  private bank = 0;
+  private yaw = 0;
+  private yawSpeed = 0;
+  private flying = false;
+  edge = 4;
+  ceiling = 4;
+  onBounce: (power: number) => void = () => {};
+
+  grab(slot: number, x: number, y: number) {
+    this.grip = { slot, x, y, armX: x - this.place.x, armY: y - this.place.y };
+    this.flying = false;
+    this.omega = this.yawSpeed = 0;
+    // Catch it even halfway through a somersault.
+    this.spin += this.extra.spin + this.extra.nose;
+    this.bank += this.extra.roll;
+    this.trick = null;
+    this.extra.spin = this.extra.nose = this.extra.y = this.extra.roll = 0;
+    for (let i = 0; i < 2; i++) {
+      this.travel[i]!.x = this.place.getComponent(i);
+      this.travel[i]!.v = this.push[i]!.x = this.push[i]!.v = 0;
+    }
+  }
+
+  drag(x: number, y: number) {
+    const g = this.grip;
+    if (!g) return;
+    const turn = (g.armX * (y - g.y) - g.armY * (x - g.x)) / (2 + g.armX ** 2 + g.armY ** 2);
+    if (!this.calm) this.swing(turn);
+    g.x = x;
+    g.y = y;
+  }
+
+  private swing(angle: number) {
+    const g = this.grip!;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const { armX, armY } = g;
+    g.armX = c * armX - s * armY;
+    g.armY = s * armX + c * armY;
+    this.spin += angle;
+  }
+
+  letGo(vx: number, vy: number) {
+    const g = this.grip;
+    if (!g) return;
+    this.release(g.slot);
+    this.grip = undefined;
+    this.flying = true;
+    const speed = Math.hypot(vx, vy);
+    const force = this.calm ? 0 : Math.min(1, 26 / Math.max(1, speed));
+    vx *= force;
+    vy *= force;
+    this.travel[0]!.v = vx;
+    this.travel[1]!.v = vy;
+    this.omega = clamp((g.armX * vy - g.armY * vx) * 0.48, -19, 19);
+    this.yawSpeed = vx * 0.62;
+    this.excite = Math.min(1, this.excite + speed * force * 0.035);
+    this.twist.kick(0.03 * vx);
+    this.upright[0]!.kick(0.022 * vy);
+  }
+
+  private drift(dt: number) {
+    const x = this.travel[0]!, y = this.travel[1]!;
+    const g = this.grip;
+    if (g) {
+      this.quiet = 0;
+      if (!this.calm) {
+        this.omega += (g.armX * 5 - this.omega * 3.5) * dt;
+        this.swing(this.omega * dt);
+      }
+      // A stiff, critically damped tether. Keep the point in reach even on the narrowest phones.
+      const pull = (p: Spring, target: number) => {
+        p.v += (45 * 45 * (target - p.x) - 90 * p.v) * dt;
+        p.x += p.v * dt;
+      };
+      pull(x, clamp(g.x - g.armX, -this.edge, this.edge));
+      pull(y, clamp(g.y - g.armY, this.waterBelow + 0.35, this.ceiling));
+      return;
+    }
+
+    x.step(dt, this.home.x);
+    y.step(dt, this.home.y);
+    if (!this.flying) return;
+    if (Math.abs(x.x) > this.edge) {
+      x.x = Math.sign(x.x) * this.edge;
+      x.v *= -0.46;
+    }
+    const floor = this.waterBelow + 0.45;
+    if (y.x < floor || y.x > this.ceiling) {
+      if (y.x < floor && y.v < -2) {
+        this.onBounce(clamp(-y.v / 15, 0.35, 1.15));
+        this.squash.kick(0.18);
+      }
+      y.x = clamp(y.x, floor, this.ceiling);
+      y.v *= -0.52;
+    }
+    // Coast, then right the fish by the shortest turn, even after several full revolutions.
+    const right = (a: number) => a - TAU * Math.round(a / TAU);
+    this.spin = right(this.spin + this.omega * dt);
+    this.yaw = right(this.yaw + this.yawSpeed * dt);
+    this.bank = right(this.bank) * (1 - 6 * dt);
+    const slow = (v: number, a: number) => v - dt * (2 * v + ease(7, 3, Math.abs(v)) * (9 * v + 38 * a));
+    this.omega = slow(this.omega, this.spin);
+    this.yawSpeed = slow(this.yawSpeed, this.yaw);
+    if (Math.abs(this.spin) + Math.abs(this.bank) + Math.abs(this.yaw) + Math.abs(this.omega) + Math.abs(this.yawSpeed) < 0.01 && this.speed < 0.05) {
+      this.flying = false;
+      this.omega = this.spin = this.bank = this.yawSpeed = this.yaw = 0;
+    }
+  }
+
   perform(name: Trick, must = false) {
-    if (this.trick && !must) return;
+    if ((this.trick || this.grip) && !must) return;
     if (this.calm && !must) name = 'hop';
     this.trick = { name, t: 0, spin: Math.random() < 0.5 ? -1 : 1 };
     this.squash.kick(0.12);
@@ -292,16 +406,17 @@ export class Motion {
     this.moods(dt);
 
     // Going places.
-    for (let i = 0; i < 3; i++) this.travel[i]!.step(dt, this.home.getComponent(i));
+    this.drift(dt);
+    this.travel[2]!.step(dt, this.home.z);
     const vx = this.travel[0]!.v;
     const vy = this.travel[1]!.v;
-    const hurry = Math.min(1, this.speed * 2.2);
+    const hurry = this.calm ? 0 : Math.min(1, this.speed * 2.2);
     this.heading.step(dt, this.yawHome());
     this.push.forEach((s) => s.step(dt));
     // The nose follows the way: up when it climbs.
     this.tilt[0]!.step(dt, clamp(-vx * 0.03, -0.2, 0.2));
     this.tilt[1]!.step(dt, (0.1 * Math.sin(this.time * 0.53) + 0.05 * Math.sin(this.time * 1.27 + 1)) * life + this.facing * this.visit * 0.62);
-    this.tilt[2]!.step(dt, clamp(-vy * this.facing * 0.1, -0.5, 0.5) + 0.045 * Math.sin(this.time * 0.8 + 1) * life + this.sleepy * 0.1 * this.facing);
+    this.tilt[2]!.step(dt, (this.grip || this.calm ? 0 : clamp(-vy * this.facing * 0.1, -0.5, 0.5)) + 0.045 * Math.sin(this.time * 0.8 + 1) * life + this.sleepy * 0.1 * this.facing);
 
     // Swimming: a wave that grows towards the tail.
     const beat = 0.55 + 2.7 * Math.max(this.excite * 0.95, hurry) - 0.2 * this.sleepy;
@@ -497,15 +612,15 @@ export class Motion {
     for (const n of this.nodes) n.set(n.x - mx, n.y - my, n.z - mz);
 
     const e = this.extra;
-    const bob = 0.15 * Math.sin(this.time * 1.1) + 0.05 * Math.sin(this.time * 1.9 + 2);
+    const bob = this.grip ? 0 : 0.15 * Math.sin(this.time * 1.1) + 0.05 * Math.sin(this.time * 1.9 + 2);
     this.place.set(
       this.travel[0]!.x + soft(this.push[0]!.x, 0.6) + e.x,
       this.travel[1]!.x + soft(this.push[1]!.x, 0.95) + bob * life - 0.14 * this.sleepy + e.y,
       this.travel[2]!.x + soft(this.push[2]!.x, 1),
     );
     // Turn towards the way it looks, then lean, then spin as you see it.
-    this.turn.setFromEuler(this.euler.set(soft(this.tilt[0]!.x, 0.7), 0, soft(this.tilt[2]!.x, 0.6) + e.spin + e.nose, 'ZXY'));
-    this.q.setFromEuler(this.euler.set(e.roll, this.heading.x + soft(this.tilt[1]!.x, 0.6), 0, 'YXZ'));
+    this.turn.setFromEuler(this.euler.set(soft(this.tilt[0]!.x, 0.7), 0, soft(this.tilt[2]!.x, 0.6) + e.spin + e.nose + this.spin, 'ZXY'));
+    this.q.setFromEuler(this.euler.set(e.roll + this.bank, this.heading.x + this.yaw + soft(this.tilt[1]!.x, 0.6), 0, 'YXZ'));
     this.turn.multiply(this.q);
     const q = soft(this.squash.x, 0.3);
     this.scale.set(1 + q * 0.42, 1 - q, 1 + q * 0.5);

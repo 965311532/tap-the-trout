@@ -29,9 +29,14 @@
       <canvas id="pool"></canvas>
     </button>
     <div id="bed"></div>
+    <div id="shooting-star" aria-hidden="true"></div>
 
     <header>
-      <h1>Tap the trout</h1>
+      <div>
+        <h1>Tap the trout</h1>
+        <b id="plaque" hidden>Pro tapper</b>
+      </div>
+      <button id="today" type="button" aria-haspopup="dialog" aria-controls="journal"><span class="pearl"></span>Today</button>
       <button id="sound" type="button" aria-label="Sound" aria-pressed="true">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M11 5 6 9H3v6h3l5 4z" />
@@ -51,6 +56,27 @@
       <button id="open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cup" /></svg>Leaderboard</button>
       <button id="dress" type="button" aria-describedby="next"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-fish" /></svg><span id="next">Skins</span></button>
     </nav>
+
+    <dialog id="journal" aria-labelledby="number">
+      <div class="sheet">
+        <div class="bar">
+          <h2 id="number" tabindex="-1" autofocus>Your trout</h2>
+          <button class="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+        <h3>Pearl of the day</h3>
+        <p id="pearl"></p>
+        <div class="present">
+          <span class="pearl"></span>
+          <label><b id="gift"></b><select id="gifts" aria-label="Gift to wear"></select></label>
+        </div>
+        <p id="midnight">New gift and pearl at 00:00 UTC.</p>
+        <div class="chapters">
+          <h3>Story</h3>
+          <p id="more"></p>
+        </div>
+        <div id="tale"></div>
+      </div>
+    </dialog>
 
     <dialog id="skins" aria-labelledby="skins-title">
       <div class="sheet">
@@ -72,6 +98,11 @@
           </button>
           <button class="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
         </div>
+        <div id="boards" role="group" aria-label="Standings">
+          <button type="button" data-view="all" aria-pressed="true">All time</button>
+          <button type="button" data-view="month" aria-pressed="false">This month</button>
+          <button type="button" data-view="cups" aria-pressed="false">Friends</button>
+        </div>
         <form id="sign" novalidate hidden>
           <label for="name" id="who">Put your name on it</label>
           <div class="row">
@@ -80,20 +111,40 @@
           </div>
           <p id="problem" role="alert"></p>
         </form>
+        <section id="friends" hidden>
+          <div class="cup-actions">
+            <select id="cups" aria-label="Your championships" hidden></select>
+            <button type="button" id="start">New cup</button>
+          </div>
+          <div id="invites" hidden>
+            <div class="cup-actions">
+              <button type="button" id="copy">Copy invite link</button>
+              <button type="button" id="leave">Leave cup</button>
+            </div>
+            <input id="link" aria-label="Invite link" readonly hidden />
+          </div>
+        </section>
+        <button id="first-tap" type="button" hidden>Take me to the trout</button>
+        <p id="notice" role="status"></p>
         <ol id="top"></ol>
         <button id="nameless" type="button" hidden><span>Put your name on it</span><span id="nameless-count"></span></button>
         <p id="total"></p>
+        <a id="play" href="/" hidden>Play for real</a>
         <details>
           <summary>What is kept about you</summary>
           <p>
-            In this browser: a random key that stands for you, your latest taps and your skins. A cookie has a copy of the key, because
+            In this browser: a random key that stands for you, your latest taps, skins, trout number, gifts and last gift day. A cookie has a copy of the key, because
             some browsers forget everything else after a week. On another device, or after clearing this browser, you start
             from zero.
           </p>
           <p>
-            On our server: your count, the name you choose, which everybody can see, and the timing and position of your
+            On our server: your all-time and monthly counts, the cups you join, your public name if you choose one, and the timing and position of your
             latest taps, to tell people from machines. No account, no email, no tracking, and we do not store your internet
             address. Without a name, all of it goes after a year without a tap.
+          </p>
+          <p>
+            Anyone with a cup link can join. Members see each other’s public names and monthly scores.
+            Leave a cup to remove yourself. When everyone leaves, the link stops working.
           </p>
           <p>
             “Forget me” deletes it now. For two days the server only remembers that this key is gone, and for 30 days our
