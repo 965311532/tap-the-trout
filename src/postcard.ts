@@ -15,19 +15,19 @@ const PLACES: [string, string][] = [
 export async function send(picture: HTMLCanvasElement, place: number): Promise<'sent' | 'saved' | 'no'> {
   await document.fonts.load('80px Ultra');
   const card = document.createElement('canvas');
-  const [w, h] = [1080, 1350];
+  const [w, h] = [1080, 1620];
   [card.width, card.height] = [w, h];
   const pen = card.getContext('2d')!;
   pen.fillStyle = '#fffaf0';
   pen.fillRect(0, 0, w, h);
   const edge = 44;
-  const [iw, ih] = [w - edge * 2, h - edge * 2];
+  const [iw, ih] = [w - edge * 2, 1290];
   const k = Math.max(iw / picture.width, ih / picture.height);
   pen.save();
   pen.beginPath();
   pen.rect(edge, edge, iw, ih);
   pen.clip();
-  pen.drawImage(picture, edge + (iw - picture.width * k) / 2, edge + (ih - picture.height * k) * 0.62, picture.width * k, picture.height * k);
+  pen.drawImage(picture, edge + (iw - picture.width * k) / 2, edge + (ih - picture.height * k) * 0.2, picture.width * k, picture.height * k);
   pen.restore();
   pen.textAlign = 'center';
   const write = (text: string, size: number, y: number, ink: string) => {
@@ -41,9 +41,9 @@ export async function send(picture: HTMLCanvasElement, place: number): Promise<'
     pen.fillStyle = ink;
     pen.fillText(text, w / 2, y);
   };
-  write(say('Saluti', 'Greetings'), 150, h - 250, '#d2231a');
-  write(say(...PLACES[place]!), 84, h - 145, '#1a1030');
-  write('tapthetrout.com', 40, h - 78, '#1a1030');
+  write(say('Saluti', 'Greetings'), 190, h - 205, '#d2231a');
+  write(say(...PLACES[place]!), 84, h - 105, '#1a1030');
+  write('tapthetrout.com', 36, h - 44, '#1a1030');
   const blob = await new Promise<Blob | null>((done) => card.toBlob(done, 'image/jpeg', 0.9));
   if (!blob) return 'no';
   const file = new File([blob], 'trota.jpg', { type: 'image/jpeg' });

@@ -7,7 +7,7 @@ import { Backdrop, FLOOR, ring, rings, solid, standing } from './world/matter';
 import { hatter } from './world/hats';
 import { Kit } from './world/kit';
 import { pensioner, Toad } from './world/people';
-import { finger, PLACES, Setting } from './world/places';
+import { hand, PLACES, Setting } from './world/places';
 import { Plaque } from './world/plaque';
 import type { Avenue } from './world/avenue';
 import { clamp, ease, Motion, Spring, type Trick } from './trout/motion';
@@ -165,13 +165,13 @@ export class Stage {
 
   private monument(wood: MeshLambertMaterial) {
     const base = new Mesh(new Kit().box('#fffaf0', 3.4, 1.9, 2, [0, 0.35, 0]).box('#e9dcc0', 3.8, 0.35, 2.4, [0, 0, 0]).box('#e9dcc0', 3.7, 0.25, 2.3, [0, 2.25, 0]).done(), wood);
-    const hand = new Mesh(finger(new Kit(), '#fff1dc', '#ffd23f', [0, 2.5, 0], 1.15).done(), wood);
-    for (const mesh of [base, hand]) {
+    const top = new Mesh(hand(new Kit(), '#fff1dc', '#d2231a', [0, 2.5, 0], 1.25).done(), wood);
+    for (const mesh of [base, top]) {
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
     }
     this.sign.mesh.position.set(0, 1.3, 1.02);
-    this.rival.add(base, hand, this.sign.mesh);
+    this.rival.add(base, top, this.sign.mesh);
     this.rival.visible = false;
   }
 

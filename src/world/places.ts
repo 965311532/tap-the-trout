@@ -368,11 +368,18 @@ const fluke = (r: number) => {
   s.moveTo(-0.16 * r, 0).quadraticCurveTo(-0.2 * r, r, -r, 1.9 * r).quadraticCurveTo(-0.2 * r, 1.75 * r, 0, 1.45 * r).quadraticCurveTo(0.2 * r, 1.75 * r, r, 1.9 * r).quadraticCurveTo(0.2 * r, r, 0.16 * r, 0);
   return s;
 };
-/** A finger, grown from the ground: three joints and a nail. */
-export const finger = (kit: Kit, skin: string, nail: string, at: [number, number, number], size = 1, lean = 0) => {
-  const one = (paint: string, k: Kit) => kit.add(k.done(), paint, at, [lean * 0.4, 0, lean], [size, size, size]);
-  one(skin, new Kit().tube(skin, 0.5, 0.56, 1.5, [0, 0, 0], 18).ball(skin, 0.54, [0, 1.5, 0]).tube(skin, 0.46, 0.5, 1.2, [0, 1.5, 0], 18).ball(skin, 0.5, [0, 2.7, 0], [1, 0.9, 1]).tube(skin, 0.42, 0.46, 0.9, [0, 2.7, 0], 18).ball(skin, 0.44, [0, 3.6, 0], [1, 1.25, 1]));
-  return one(nail, new Kit().ball(nail, 0.3, [0, 3.72, 0.26], [0.95, 1.35, 0.75]));
+/** A hand held up, from the back, as it is just before a slap: nails varnished. About 3 high. */
+export const hand = (kit: Kit, skin: string, nail: string, [x, y, z]: [number, number, number], size = 1, lean = 0) => {
+  const at = (right: number, up: number, near = 0): [number, number, number] => [x + (right * Math.cos(lean) + up * Math.sin(lean)) * size, y + (up * Math.cos(lean) - right * Math.sin(lean)) * size, z + near * size];
+  kit.box(skin, 0.86 * size, 0.55 * size, 0.5 * size, at(0, 0), [0, 0, -lean]).box(skin, 1.5 * size, 1.15 * size, 0.52 * size, at(0, 0.45), [0, 0, -lean]);
+  for (const [right, long, out] of [[-0.57, 1.05, -0.2], [-0.19, 1.35, -0.06], [0.19, 1.25, 0.07], [0.57, 0.9, 0.22], [0.78, 0.85, 0.95]] as const) {
+    const from = out > 0.5 ? 0.62 : 1.5;
+    const turn = lean + out;
+    const tip = at(right + Math.sin(out) * long, from + Math.cos(out) * long);
+    kit.tube(skin, 0.17 * size, 0.2 * size, long * size, at(right, from), 10, [0, 0, -turn]).ball(skin, 0.175 * size, tip);
+    kit.ball(nail, 0.15 * size, [tip[0], tip[1], tip[2] + 0.1 * size], [0.85, 1.25, 0.75], [0, 0, -turn]);
+  }
+  return kit;
 };
 const home: Place = {
   floor: { a: PAINT[6]!.floor, b: '#7d0f45', kind: 5 },
@@ -382,9 +389,9 @@ const home: Place = {
   tune: 'pensiero',
   local: { coat: '#ff9db8', legs: '#7d0f45', hat: 'madre' },
   street(kit) {
-    // Woods of tails, and a field of fingers, ripe.
+    // Woods of tails, and a field of hands, ripe, out of the ground as far as the fingers.
     for (const [x, z, r, paint] of [[-5.6, -3, 3.4, '#6b2fd0'], [-7.6, -8, 4.6, '#2b1aa0'], [6, -5, 3.8, '#1233c4'], [7.6, -10.5, 5, '#6b2fd0']] as const) kit.cut(paint, fluke(r), 0.5, [x, 0, z], [0, x < 0 ? 0.35 : -0.35, 0]);
-    for (const [x, z, size, lean] of [[-3.7, -1.5, 0.5, 0.1], [-4.1, -5.4, 0.62, -0.12], [-3.6, -9.6, 0.42, 0.2], [3.9, -2.2, 0.6, -0.15], [4.4, -7.8, 0.5, 0.1], [3.8, -11, 0.66, 0.05]] as const) finger(kit, '#ffc4a3', '#ff5d8f', [x, 0, z], size, lean);
+    for (const [x, z, size, lean] of [[-3.7, -1.5, 0.5, 0.1], [-4.1, -5.4, 0.62, -0.12], [-3.6, -9.6, 0.42, 0.2], [3.9, -2.2, 0.6, -0.15], [4.4, -7.8, 0.5, 0.1], [3.8, -11, 0.66, 0.05]] as const) hand(kit, '#ffc4a3', '#ff2d6f', [x, -1.1 * size * 1.5, z], size * 1.5, lean);
     return kit.ball('#ffe14a', 0.3, [-4.7, 0.25, -7.4]).ball('#ffe14a', 0.2, [4.9, 0.15, -4.8]);
   },
   act(piece) {

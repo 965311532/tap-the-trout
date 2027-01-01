@@ -1,4 +1,4 @@
-// The ranking is a road you walk down: a marble finger for everybody, those of all time on the left, this month's in
+// The ranking is a road you walk down: a marble hand for everybody, those of all time on the left, this month's in
 // plaster on the right. The first spot is empty. It is for whoever has no name yet.
 import { DirectionalLight, Fog, Group, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, type MeshLambertMaterial, type WebGLRenderer } from 'three';
 import type { Row } from '../standings';
@@ -7,11 +7,11 @@ import { DISTANCE, view } from '../view';
 import { Kit } from './kit';
 import { Backdrop, FLOOR, solid, standing } from './matter';
 import { Toad } from './people';
-import { finger } from './places';
+import { hand } from './places';
 import { Plaque } from './plaque';
 
 const APART = 5.2;
-const START = 14;
+const START = 15;
 export type Spot = 'name' | 'post' | 'privacy' | 'back';
 
 export class Avenue {
@@ -53,8 +53,8 @@ export class Avenue {
     this.toad = new Toad(this.wood);
     const board = new Plaque(1.7, 0.62, '#fffaf0', '#1a1030');
     this.write(board, [say('Indietro', 'Back')]);
-    board.mesh.position.set(0, 2.35, 0);
-    board.mesh.scale.setScalar(0.95);
+    board.mesh.position.set(0, 2.2, 0);
+    board.mesh.scale.setScalar(0.85);
     this.toad.group.add(board.mesh);
 
     const trees = new Kit();
@@ -68,8 +68,8 @@ export class Avenue {
     letterbox.rotation.y = 0.35;
     this.put(letterbox, 'post', 1.5, 1.2);
     const small = new Mesh(new Kit().box('#fffaf0', 1.5, 1, 0.25, [0, 0, 0]).done(), this.wood);
-    small.position.set(2.95, FLOOR, 0.4);
-    small.rotation.y = -0.35;
+    small.position.set(-2, FLOOR, 4.6);
+    small.rotation.y = 0.25;
     const print = new Plaque(1.4, 0.9, '#fffaf0', '#1a1030');
     this.write(print, ['Privacy', say('il cavillo', 'the small print')], [0.4, 0.2]);
     print.mesh.position.set(0, 0.5, 0.135);
@@ -128,7 +128,7 @@ export class Avenue {
     this.stones.clear();
     // Yours, in front.
     const own = new Kit().box('#ffd23f', 3.9, 2, 1.8, [0, 0.35, 0]).box('#e39a14', 4.3, 0.35, 2.2, [0, 0, 0]).box('#e39a14', 4.2, 0.25, 2.1, [0, 2.35, 0]);
-    if (name) finger(own, '#ffd23f', '#d2231a', [0, 2.6, 0], 0.8);
+    if (name) hand(own, '#ffd23f', '#d2231a', [0, 2.6, 0], 0.95);
     this.own = this.stone(own, 0, 0);
     this.mine.mesh.position.set(0, 1.35, 0.93);
     this.own.add(this.mine.mesh);
@@ -137,7 +137,7 @@ export class Avenue {
       rows.forEach((row, i) => {
         const size = Math.max(0.55, 1.25 - i * 0.12);
         const kit = new Kit().box(row.you ? '#ffd23f' : marble, 3.3, 1.9, 1.7, [0, 0.3, 0]).box('#d9b9a0', 3.55, 0.3, 2, [0, 0, 0]).box('#d9b9a0', 3.5, 0.22, 1.95, [0, 2.2, 0]);
-        finger(kit, row.you ? '#ffd23f' : marble, i ? '#ef8f7a' : '#d2231a', [0, 2.4, 0], size, 0.06 * Math.sin(i * 5 + x));
+        hand(kit, row.you ? '#ffd23f' : marble, '#d2231a', [0, 2.4, 0], size, 0.06 * Math.sin(i * 5 + x));
         const stone = this.stone(kit, x, -APART * (i + 1) - 1);
         const plaque = new Plaque(3.1, 1.55, row.you ? '#ffd23f' : marble, '#2a1236');
         this.plaques.push(plaque);
@@ -211,7 +211,7 @@ export class Avenue {
     this.backdrop.ground.position.z = 0;
     // The toad comes along, in his corner.
     const half = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect;
-    const back = wide ? 11.5 : 7.6;
+    const back = wide ? 11.5 : 6.7;
     this.toad.group.position.set(Math.min(back * half - 1.15, 6), FLOOR, z - back);
     this.toad.group.rotation.y = -0.25;
     this.toad.group.visible = this.close < 0.5;

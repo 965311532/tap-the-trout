@@ -14,7 +14,7 @@ export type Skin = {
 export const PRO = 1_000_000;
 export const SKINS: Skin[] = [
   { at: 0, line: ['', ''], drops: ['#ffffff', 0], still: 'none' },
-  { at: 25, line: ['Cambio d’abito. Era ora.', 'Costume change. About time.'], drops: ['#ff9db0', 0.55], still: 'sepia(1) hue-rotate(-55deg) saturate(2.4) brightness(0.95)' },
+  { at: 25, line: ['Mi cambio. Si giri.', 'I’m changing. Turn around.'], drops: ['#ff9db0', 0.55], still: 'sepia(1) hue-rotate(-55deg) saturate(2.4) brightness(0.95)' },
   { at: 100, line: ['Carpa? Carpa a chi?', 'Koi? Who are you calling koi?'], drops: ['#ffb27a', 0.45], still: 'sepia(0.7) hue-rotate(-22deg) saturate(2.6) brightness(1.15)' },
   { at: 250, line: ['Tigrata. Come il divano di mia zia.', 'Tiger print. Like my aunt’s sofa.'], drops: ['#ffa63d', 0.6], still: 'sepia(1) hue-rotate(-14deg) saturate(3.4)' },
   { at: 500, line: ['Spenga la luce. Faccio da sola.', 'Get the lights. I’ve got my own.'], drops: ['#22e6ff', 0.75], still: 'brightness(0.22) saturate(0.6) hue-rotate(150deg)' },
@@ -23,11 +23,11 @@ export const SKINS: Skin[] = [
   { at: 5000, line: ['Oggi mi sento un po’ universo.', 'I’m feeling a bit cosmic today.'], drops: ['#b48cff', 0.85], still: 'brightness(0.3) sepia(1) hue-rotate(210deg) saturate(3)' },
   { at: 10_000, line: ['Oro. Non mi venda.', 'Gold. Don’t pawn me.'], drops: ['#ffc93a', 0.95], still: 'sepia(1) saturate(3.2) brightness(1.05)' },
   { at: 25_000, line: ['Tutti i colori. Così non mi schiero.', 'Every colour. That way I don’t take sides.'], drops: ['#ff8ae0', 0.6], still: 'saturate(3) hue-rotate(40deg)' },
-  { at: 50_000, line: ['Ho un anello. Non è un fidanzamento.', 'I have a ring. We are not engaged.'], drops: ['#9dfbff', 0.9], still: 'grayscale(1) brightness(0.65) sepia(1) hue-rotate(135deg)' },
+  { at: 50_000, line: ['È un anello. Non si monti la testa.', 'It’s a ring. Don’t flatter yourself.'], drops: ['#9dfbff', 0.9], still: 'grayscale(1) brightness(0.65) sepia(1) hue-rotate(135deg)' },
   { at: 100_000, line: ['Centomila. Chiami qualcuno.', 'A hundred thousand. Call somebody.'], drops: ['#00efba', 0.9], still: 'sepia(1) hue-rotate(115deg) saturate(3)' },
   { at: 250_000, line: ['Sono fiorita. Lei sta bene?', 'I’ve blossomed. Are you all right?'], drops: ['#ff4a99', 0.9], still: 'sepia(1) hue-rotate(-65deg) saturate(4)' },
   { at: 500_000, line: ['Mezzo milione. Io mi siederei.', 'Half a million. I’d sit down.'], drops: ['#c5adff', 0.95], still: 'sepia(1) hue-rotate(205deg) saturate(3)' },
-  { at: PRO, line: ['Tappatore pro. Lo scriva sul curriculum.', 'Pro tapper. Put it on your CV.'], drops: ['#ffcf55', 1], still: 'sepia(1) saturate(5) brightness(1.3)' },
+  { at: PRO, line: ['Un milione di sberle. Lo metta nel CV.', 'A million slaps. Put it on your CV.'], drops: ['#ffcf55', 1], still: 'sepia(1) saturate(5) brightness(1.3)' },
 ];
 
 const KEPT = 'skin';

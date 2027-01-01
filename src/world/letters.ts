@@ -176,7 +176,10 @@ export class Letters {
       const old = this.digits[i];
       if (old && old.c === c) old.to.copy(this.s), (old.size = size);
       else {
-        if (old) this.drop(old, undefined, 1.1);
+        if (old) {
+          this.drop(old, undefined, 1.1);
+          old.p.z -= 0.7;
+        }
         const letter = this.make(c, colour, size, this.s, this.s);
         letter.grown = fresh ? 0 : 0.55;
         letter.v.set(0, 0, 9);
@@ -204,6 +207,8 @@ export class Letters {
     letter.size = small;
     letter.v.set(between(-1.2, 1.2), between(0, 3), between(0.5, 3));
     letter.spin.set(between(-4, 4), between(-3, 3), between(-4, 4));
+    // A digit gets out of the way of the one that takes its place.
+    if (this.digits.includes(letter)) letter.v.set(between(-2.5, 2.5), -7, between(-4, -2));
     if (blast) letter.v.add(this.s.copy(letter.p).sub(blast).setZ(between(1, 5)).normalize().multiplyScalar(between(6, 13)));
   }
 
