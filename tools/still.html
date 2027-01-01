@@ -22,10 +22,9 @@
   renderer.toneMapping = NeutralToneMapping;
   renderer.setSize(Math.round(w * sharp), Math.round(h * sharp), false);
   const scene = new Scene();
-  scene.environment = studio(renderer);
   const key = new DirectionalLight('#fff4e6', 2.3);
   key.position.set(-3.5, 7, 6);
-  const { group, rig } = createTrout({ skin, relief, fins });
+  const { group, rig } = createTrout({ skin, relief, fins }, studio(renderer));
   scene.add(key, group);
   const motion = new Motion(rig);
   motion.home.set(HOME, 0, 0);

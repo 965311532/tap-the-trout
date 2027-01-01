@@ -1,0 +1,55 @@
+@font-face {
+  font-family: Ultra;
+  src: url('/ultra.woff2') format('woff2');
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  max-width: 38rem;
+  margin: auto;
+  padding: max(28px, env(safe-area-inset-top)) 22px 48px;
+  background: #e8472f;
+  color: #fffaf0;
+  font: 18px/1.5 Georgia, serif;
+}
+h1,
+h2,
+button,
+a {
+  font-family: Ultra, serif;
+  font-weight: 400;
+}
+h1 {
+  font-size: clamp(44px, 15vw, 80px);
+  line-height: 0.95;
+  margin-bottom: 20px;
+}
+h2 {
+  margin: 28px 0 6px;
+  color: #ffd23f;
+  font-size: 23px;
+}
+button,
+a {
+  display: inline-block;
+  margin: 30px 12px 0 0;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 0;
+  background: #1a1030;
+  color: #fffaf0;
+  font-size: 18px;
+  text-decoration: none;
+  cursor: pointer;
+}
+a {
+  background: #ffd23f;
+  color: #1a1030;
+}
+:focus-visible {
+  outline: 4px solid #fffaf0;
+  outline-offset: 3px;
+}

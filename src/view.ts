@@ -1,8 +1,8 @@
 // Where things are on the screen: how much of the world a window shows, and where the trout floats in it. The still picture
 // in the page uses the same numbers, so the trout takes its place unseen.
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
-export const DISTANCE = 17;
-export const PITCH = 0.15;
+export const DISTANCE = 12.5;
+export const PITCH = 0.12;
 /** Where the trout is when the page opens. */
 export const HOME = -0.3;
 /** The still picture, in units of the world: tools/still.ts draws this much around the trout's home. */
@@ -22,8 +22,6 @@ export function view(width: number, height: number) {
     upright,
     /** The height the camera looks at. */
     aim: tall * (phone ? 0.125 : upright ? 0.085 : 0.025),
-    // Keep the reflection in view when the browser toolbar leaves less water below the fish.
-    water: phone ? -clamp(tall * 0.14, 1.55, 2.35) : upright ? -2.35 : -1.95,
     /** Where it swims to, from its lowest to its highest. */
     range: upright ? [-0.35, Math.min(1.9, tall * 0.12)] : [-0.35, Math.max(0.2, tall * 0.1)],
     /** Pixels to a unit, at the trout. */

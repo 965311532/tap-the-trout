@@ -2,11 +2,10 @@
 import type { device } from './device';
 
 export type Skin = {
-  name: string;
   /** Taps it takes. */
   at: number;
   /** Said when it is earned. */
-  line: string;
+  line: readonly [it: string, en: string];
   /** Colour of the water that flies off it, and how much of it. */
   drops: [string, number];
   /** Makes the still picture, shown until the trout is there, look roughly like it. */
@@ -14,21 +13,21 @@ export type Skin = {
 };
 export const PRO = 1_000_000;
 export const SKINS: Skin[] = [
-  { name: 'Original', at: 0, line: '', drops: ['#ffffff', 0], still: 'none' },
-  { name: 'Briar', at: 25, line: 'A bell rings under the lake.', drops: ['#ff9db0', 0.55], still: 'sepia(1) hue-rotate(-55deg) saturate(2.4) brightness(0.95)' },
-  { name: 'Lantern', at: 100, line: 'A window lights up in the drowned keep.', drops: ['#ffb27a', 0.45], still: 'sepia(0.7) hue-rotate(-22deg) saturate(2.6) brightness(1.15)' },
-  { name: 'Warden', at: 250, line: 'They lost a king here.', drops: ['#ffa63d', 0.6], still: 'sepia(1) hue-rotate(-14deg) saturate(3.4)' },
-  { name: 'Wisp', at: 500, line: 'His lanterns are still looking.', drops: ['#22e6ff', 0.75], still: 'brightness(0.22) saturate(0.6) hue-rotate(150deg)' },
-  { name: 'Mail', at: 1000, line: 'You found his armour. Empty.', drops: ['#dfe8ee', 0.8], still: 'grayscale(1) contrast(1.2)' },
-  { name: 'Cinder', at: 2500, line: 'The forge is still hot.', drops: ['#ff5a14', 0.95], still: 'brightness(0.28) sepia(1) hue-rotate(-40deg) saturate(3)' },
-  { name: 'Astral', at: 5000, line: 'The stars remember his shape.', drops: ['#b48cff', 0.85], still: 'brightness(0.3) sepia(1) hue-rotate(210deg) saturate(3)' },
-  { name: 'Crown', at: 10_000, line: 'There’s the crown. Bit small.', drops: ['#ffc93a', 0.95], still: 'sepia(1) saturate(3.2) brightness(1.05)' },
-  { name: 'Monarch', at: 25_000, line: 'Long live the trout.', drops: ['#ff8ae0', 0.6], still: 'saturate(3) hue-rotate(40deg)' },
-  { name: 'Orbit', at: 50_000, line: 'Something circles the crown.', drops: ['#9dfbff', 0.9], still: 'grayscale(1) brightness(0.65) sepia(1) hue-rotate(135deg)' },
-  { name: 'Tide', at: 100_000, line: 'The stairs come up for air.', drops: ['#00efba', 0.9], still: 'sepia(1) hue-rotate(115deg) saturate(3)' },
-  { name: 'Bloom', at: 250_000, line: 'Roses in the king’s boots. Still growing.', drops: ['#ff4a99', 0.9], still: 'sepia(1) hue-rotate(-65deg) saturate(4)' },
-  { name: 'Comet', at: 500_000, line: 'Look up. Another one is falling.', drops: ['#c5adff', 0.95], still: 'sepia(1) hue-rotate(205deg) saturate(3)' },
-  { name: 'Sun', at: PRO, line: 'Pro tapper. The king wants your autograph.', drops: ['#ffcf55', 1], still: 'sepia(1) saturate(5) brightness(1.3)' },
+  { at: 0, line: ['', ''], drops: ['#ffffff', 0], still: 'none' },
+  { at: 25, line: ['Mi cambio. Si giri.', 'I’m changing. Turn around.'], drops: ['#ff9db0', 0.55], still: 'sepia(1) hue-rotate(-55deg) saturate(2.4) brightness(0.95)' },
+  { at: 100, line: ['Carpa? Carpa a chi?', 'Koi? Who are you calling koi?'], drops: ['#ffb27a', 0.45], still: 'sepia(0.7) hue-rotate(-22deg) saturate(2.6) brightness(1.15)' },
+  { at: 250, line: ['Tigrata. Come il divano di mia zia.', 'Tiger print. Like my aunt’s sofa.'], drops: ['#ffa63d', 0.6], still: 'sepia(1) hue-rotate(-14deg) saturate(3.4)' },
+  { at: 500, line: ['Spenga la luce. Faccio da sola.', 'Get the lights. I’ve got my own.'], drops: ['#22e6ff', 0.75], still: 'brightness(0.22) saturate(0.6) hue-rotate(150deg)' },
+  { at: 1000, line: ['Cromata. E passo la revisione.', 'Chrome. And still road legal.'], drops: ['#dfe8ee', 0.8], still: 'grayscale(1) contrast(1.2)' },
+  { at: 2500, line: ['Scotto. Chi ha lasciato il forno acceso?', 'I’m boiling. Who left the oven on?'], drops: ['#ff5a14', 0.95], still: 'brightness(0.28) sepia(1) hue-rotate(-40deg) saturate(3)' },
+  { at: 5000, line: ['Oggi mi sento un po’ universo.', 'I’m feeling a bit cosmic today.'], drops: ['#b48cff', 0.85], still: 'brightness(0.3) sepia(1) hue-rotate(210deg) saturate(3)' },
+  { at: 10_000, line: ['Oro. Non mi venda.', 'Gold. Don’t pawn me.'], drops: ['#ffc93a', 0.95], still: 'sepia(1) saturate(3.2) brightness(1.05)' },
+  { at: 25_000, line: ['Tutti i colori. Così non mi schiero.', 'Every colour. That way I don’t take sides.'], drops: ['#ff8ae0', 0.6], still: 'saturate(3) hue-rotate(40deg)' },
+  { at: 50_000, line: ['È un anello. Non si monti la testa.', 'It’s a ring. Don’t flatter yourself.'], drops: ['#9dfbff', 0.9], still: 'grayscale(1) brightness(0.65) sepia(1) hue-rotate(135deg)' },
+  { at: 100_000, line: ['Centomila. Chiami qualcuno.', 'A hundred thousand. Call somebody.'], drops: ['#00efba', 0.9], still: 'sepia(1) hue-rotate(115deg) saturate(3)' },
+  { at: 250_000, line: ['Sono fiorita. Lei sta bene?', 'I’ve blossomed. Are you all right?'], drops: ['#ff4a99', 0.9], still: 'sepia(1) hue-rotate(-65deg) saturate(4)' },
+  { at: 500_000, line: ['Mezzo milione. Io mi siederei.', 'Half a million. I’d sit down.'], drops: ['#c5adff', 0.95], still: 'sepia(1) hue-rotate(205deg) saturate(3)' },
+  { at: PRO, line: ['Un milione di sberle. Lo metta nel CV.', 'A million slaps. Put it on your CV.'], drops: ['#ffcf55', 1], still: 'sepia(1) saturate(5) brightness(1.3)' },
 ];
 
 const KEPT = 'skin';
@@ -70,12 +69,11 @@ export class Wardrobe {
     this.store.setItem(KEPT, JSON.stringify({ best: this.best, worn: skin }));
   }
 
-  /** What comes next, how many taps away, and how far along the way (0…1). Null when there is nothing left to earn. */
-  next(count: number) {
-    const skin = SKINS[this.best + 1];
-    if (!skin) return null;
-    const from = SKINS[this.best]!.at;
-    return { skin, left: Math.max(1, skin.at - count), part: Math.min(1, Math.max(0, (count - from) / (skin.at - from))) };
+  /** Another of those it has: she changes when she is thrown. */
+  another(): number | null {
+    if (this.best < 1) return null;
+    this.wear((this.worn + 1) % (this.best + 1));
+    return this.worn;
   }
 
   forget() {

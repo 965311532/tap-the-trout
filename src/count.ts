@@ -13,10 +13,7 @@ export type Tap = [t: number, x: number, y: number, hold: number, by: number];
 export const BY = { touch: 0, mouse: 1, pen: 2, keyboard: 3, assistive: 4 } as const;
 
 type Top = [string, number][];
-export type Cup = { code: string; top: Top };
-export type CupAction = 'list' | 'join' | 'create' | 'leave';
 type Month = { top: Top; month: number; count: number; rank: number };
-type Cups = { month: number; cups: Cup[] };
 /** What the server says of somebody: when, on its own clock and never twice at the same time; the count, and up to which tap
  *  of each page load it goes; and how long to wait before the next report. */
 type News = {
@@ -176,22 +173,14 @@ export class Count {
     return answer?.ok ? answer.body : null;
   }
 
-  /** Bring this page's taps up to date before reading an uncached competition. */
-  month() {
-    return this.competition<Month>('/month', {});
-  }
-
-  cups(action: CupAction, code?: string) {
-    return this.competition<Cups>('/cups', { action, code });
-  }
-
-  private competition<T>(path: string, args: object) {
+  /** This month's. Brings this page's taps up to date before asking. */
+  month(): Promise<Month | string> {
     return this.alone(async () => {
       try {
         await this.report();
         const key = this.key;
         if (key) {
-          const result = await this.ask<T & { error?: string }>(path, { ...args, key });
+          const result = await this.ask<Month & { error?: string }>('/month', { key });
           this.look();
           if (key === this.key) {
             if (result.ok) return result.body;
@@ -200,7 +189,7 @@ export class Count {
           }
         }
       } catch {
-        // The player can retry. A join that already reached the server is idempotent.
+        // Next time.
       }
       return 'offline';
     });
