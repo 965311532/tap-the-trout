@@ -1,8 +1,8 @@
 // The trout you see: three skins (body, fins, eyes) over one rig.
-import { BackSide, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, type Material, type WebGLRenderer } from 'three';
+import { BackSide, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, type Material, type WebGLRenderer } from 'three';
 import type { Marks } from './marks';
 import { bodyGeometry, eyeGeometry, finGeometry } from './mesh';
-import { createRig, follow, type Rig } from './rig';
+import { createRig, follow, shade, type Rig } from './rig';
 
 /** The painted surfaces: colours, relief, fins. */
 export type Paint = { skin: HTMLImageElement; relief: HTMLImageElement; fins: HTMLImageElement };
@@ -71,18 +71,24 @@ function wear(shader: Program, worn: Worn, dress: string, bare: string) {
   );
 }
 
-export function createTrout(paint: Paint, marks?: Marks) {
+/** `room`: what her wet skin mirrors. Nothing else in the scene shines. */
+export function createTrout(paint: Paint, room: Texture, marks?: Marks) {
   const rig = createRig();
   const group = new Group();
   const maps = { skin: texture(paint.skin, true), relief: texture(paint.relief, false), fins: texture(paint.fins, true) };
-  const { body, fins, eyes } = materials(maps, rig, marks);
-  for (const mesh of [new Mesh(bodyGeometry(), body), new Mesh(eyeGeometry(), eyes), new Mesh(finGeometry(), fins)]) {
+  const { body, fins, eyes } = materials(maps, rig, room, marks);
+  for (const [part, mesh] of Object.entries({ body: new Mesh(bodyGeometry(), body), eye: new Mesh(eyeGeometry(), eyes), fin: new Mesh(finGeometry(), fins) }) as ['body' | 'eye' | 'fin', Mesh][]) {
     mesh.frustumCulled = false;
+    mesh.castShadow = part !== 'eye';
+    const shadow = new MeshDepthMaterial(part === 'fin' ? { map: maps.fins, alphaTest: 0.35, side: DoubleSide } : {});
+    shadow.onBeforeCompile = (shader) => shade(shader, rig, part);
+    shadow.customProgramCacheKey = () => `shadow ${part}`;
+    mesh.customDepthMaterial = shadow;
     group.add(mesh);
   }
   /** The same trout able to wear skins: a second pair of materials, for whoever has one. */
   const dressed = (worn: Worn, dress: string) => {
-    const more = materials(maps, rig, marks, { worn, dress });
+    const more = materials(maps, rig, room, marks, { worn, dress });
     const copy = new Group();
     const all = group.children as Mesh[];
     [more.body, null, more.fins].forEach((material, i) => material && copy.add(Object.assign(new Mesh(all[i]!.geometry, material), { frustumCulled: false })));
@@ -93,7 +99,7 @@ export function createTrout(paint: Paint, marks?: Marks) {
 }
 
 type Maps = Record<keyof Paint, Texture>;
-function materials(textures: Maps, rig: Rig, marks?: Marks, skins?: { worn: Worn; dress: string }) {
+function materials(textures: Maps, rig: Rig, room: Texture, marks?: Marks, skins?: { worn: Worn; dress: string }) {
   const body = new MeshPhysicalMaterial({
     map: textures.skin,
     bumpMap: textures.relief,
@@ -157,5 +163,6 @@ function materials(textures: Maps, rig: Rig, marks?: Marks, skins?: { worn: Worn
   };
 
   if (skins) for (const [part, material] of Object.entries({ body, fins })) material.customProgramCacheKey = () => `dressed ${part}`;
+  for (const material of [body, fins, eyes]) material.envMap = room;
   return { body, fins, eyes };
 }

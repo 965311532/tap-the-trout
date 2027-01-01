@@ -167,6 +167,12 @@ export class Motion {
 
   private yawHome = () => (this.facing > 0 ? 0.33 : Math.PI - 0.33);
 
+  /** Its speed while it is in the air, thrown. */
+  get flight() {
+    const [x, y] = this.travel;
+    return this.flying && Math.hypot(x!.v, y!.v) > 4 ? this.w.set(x!.v, y!.v, 0) : null;
+  }
+
   /** How fast it travels, in body lengths per second. */
   get speed() {
     return Math.hypot(this.travel[0]!.v, this.travel[1]!.v, this.travel[2]!.v) / LENGTH;
