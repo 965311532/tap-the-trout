@@ -11,8 +11,8 @@ her by slaps. Each slap counts, and the count is how far the story has got.
 | 1 | 0 | the lake: only the spires are left |
 | 2 | 60 | the bell tower |
 | 3 | 243 | the dining hall, laid for two |
-| 4 | 700 | the armoury |
-| 5 | 1,480 | the bottom, where she fell |
+| 4 | 538 | the armoury |
+| 5 | 1,340 | the bottom, where she fell |
 | 6 | 3,000 | dawn |
 | after | to a million | she reigns, and her family is coming to dinner |
 

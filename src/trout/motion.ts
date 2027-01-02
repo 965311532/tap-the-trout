@@ -262,10 +262,10 @@ export class Motion {
     Object.assign(dent, { x: at, y: 0.05, side: this.facing, on: true, held: 0 });
     dent.spring.x = 0;
     dent.spring.v = 0;
-    dent.spring.kick(-0.4 * power, 0.55);
-    this.sideways[0]!.kick(0.1 * power);
+    dent.spring.kick(-0.8 * power, 0.55);
+    this.sideways[0]!.kick(0.28 * power);
     this.squash.kick(-0.05 * power);
-    this.bulge.kick(0.05 * power);
+    this.bulge.kick(0.14 * power);
     this.quiet = Math.max(0, this.quiet - 1);
   }
 

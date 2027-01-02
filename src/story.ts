@@ -52,100 +52,131 @@ toad(-1, 'La interroghi. A sberle.', 'Question her. By slapping.');
 trout(1, 'Ahi.', 'Ow.');
 toad(6, 'Dov’è il re?', 'Where is the king?');
 trout(13, 'Quale re?', 'What king?');
-toad(25, 'Sotto il lago suona una campana.', 'A bell is ringing under the lake.', { cue: 'bell' });
-trout(33, 'Sarà il vento.', 'Must be the wind.');
-toad(40, 'Sott’acqua?', 'Underwater?');
-trout(47, 'Vento bagnato.', 'Wet wind.');
-toad(56, 'Il castello è là sotto. Andiamo.', 'The castle is down there. Come.');
+toad(19, 'Sotto il lago suona una campana.', 'A bell is ringing under the lake.', { cue: 'bell' });
+// Her first two skins come as she lies. That is why they come.
+trout(25, 'Sarà il vento.', 'Must be the wind.');
+toad(33, 'Sott’acqua?', 'Underwater?');
+trout(39, 'Vento bagnato.', 'Wet wind.');
+toad(45, 'Lei cambia colore quando mente.', 'You change colour when you lie.');
+trout(51, 'Mai successo.', 'Never happened.');
+toad(57, 'Il castello è là sotto. Andiamo.', 'The castle is down there. Come.');
 go(60, 1);
 
 // ---- 1. The bell tower ---------------------------------------------------------------------------------------------
 toad(66, 'Il campanile. È rimasta un po’ d’aria.', 'The bell tower. There is some air left.');
-toad(80, 'Lei da dove viene?', 'Where are you from, madam?');
-trout(91, 'Da un altro pianeta. Più umido.', 'Another planet. Damper.');
-toad(100, 'Una finestra accesa. La sala da pranzo.', 'A lit window. The dining hall.', { cue: 'window' });
-toad(116, 'E tutta quest’acqua?', 'And all this water?');
-trout(129, 'Sono atterrata un po’ forte.', 'I landed rather hard.');
-toad(146, 'Sul castello.', 'On the castle.');
-trout(158, 'Era l’unico posto libero.', 'It was the only space free.');
-toad(180, 'Chi ha bussato?', 'Who knocked?', { cue: 'knock' });
-trout(194, 'È la digestione.', 'That’s my digestion.');
-toad(209, 'La digestione non bussa.', 'Digestion doesn’t knock.');
-trout(223, 'La mia è educata.', 'Mine has manners.');
-toad(238, 'Andiamo a vedere quella sala.', 'Let us see that dining hall.');
+toad(82, 'Chi ha bussato?', 'Who knocked?', { cue: 'knock' });
+trout(100, 'È la digestione.', 'That’s my digestion.');
+toad(111, 'La digestione non bussa.', 'Digestion doesn’t knock.');
+trout(122, 'La mia è educata.', 'Mine has manners.');
+toad(134, 'Lei da dove viene?', 'Where are you from, madam?');
+trout(146, 'Da un altro pianeta. Più umido.', 'Another planet. Damper.');
+toad(158, 'Strano. Non ha cambiato colore.', 'Odd. You didn’t change colour.');
+toad(170, 'E tutta quest’acqua?', 'And all this water?');
+trout(181, 'Sono atterrata un po’ forte.', 'I landed rather hard.');
+toad(193, 'Sul castello.', 'On the castle.');
+trout(204, 'Era l’unico posto libero.', 'It was the only space free.');
+toad(217, 'Una finestra accesa. La sala da pranzo.', 'A lit window. The dining hall.', { cue: 'window' });
+toad(231, 'Il re cenava lì. Andiamo.', 'That is where the king was dining. Come.');
 go(243, 2);
 
 // ---- 2. The dining hall --------------------------------------------------------------------------------------------
 toad(250, 'Quelli sono i colori del re.', 'Those are the king’s colours.');
-trout(263, 'Fa fresco, sul fondo.', 'It gets chilly down here.');
-toad(282, 'La tavola è apparecchiata per due.', 'The table is laid for two.');
-toad(304, 'Ecco l’invito del re.', 'Here is the king’s invitation.', { cue: 'letter' });
-toad(312, '«Stasera a cena. C’è la trota.»', '“Dinner tonight. There’s trout.”');
-trout(330, 'Vede? Ero attesa.', 'See? I was expected.');
-toad(350, 'Signora. Quello era il menù.', 'Madam. That was the menu.');
-trout(374, 'L’ho capito dal limone.', 'The lemon gave it away.', { cue: 'lemon' });
-toad(400, 'E lei che cosa ha fatto?', 'And what did you do?');
-trout(424, 'Non mi schiero. Ho amici su tutte le rive.', 'I don’t take sides. I have friends on every bank.');
-toad(460, 'Manca la forchetta del re.', 'The king’s fork is missing.');
-trout(480, 'Non ho mani. Sono scagionata.', 'I have no hands. Case closed.');
-toad(500, 'Signora. Lei è accesa.', 'Madam. You are lit.', { cue: 'dark' });
-trout(516, 'È la luna.', 'It’s the moon.');
-toad(530, 'Da dentro.', 'From the inside.');
-trout(546, 'Ho una bella luce interiore.', 'I have a lovely inner light.');
-toad(580, 'Firmi il verbale. Tocchi il numero.', 'Sign the report. Touch the number.', { unsigned: true });
-toad(620, 'Il re è scappato verso l’armeria.', 'The king ran for the armoury.');
-trout(642, 'Correva forte, per la sua età.', 'Fast, too, for his age.');
-toad(664, 'Lei come lo sa?', 'How would you know?');
-trout(684, 'Intuito.', 'Intuition.');
-go(700, 3);
+trout(262, 'Me li ha prestati.', 'He lent them to me.');
+toad(271, 'Quando?', 'When?');
+trout(279, 'A cena.', 'Over dinner.');
+toad(290, 'La tavola è apparecchiata per due.', 'The table is laid for two.');
+toad(303, 'Ecco l’invito del re.', 'Here is the king’s invitation.', { cue: 'letter' });
+toad(313, '«Stasera a cena. C’è la trota.»', '“Dinner tonight. There’s trout.”');
+trout(326, 'Vede? Ero attesa.', 'See? I was expected.');
+toad(338, 'Signora. Quello era il menù.', 'Madam. That was the menu.');
+trout(351, 'L’ho capito dal limone.', 'The lemon gave it away.', { cue: 'lemon' });
+toad(364, 'E lei che cosa ha fatto?', 'And what did you do?');
+trout(377, 'Ho mangiato leggero.', 'I had something light.');
+toad(390, 'Manca la forchetta del re.', 'The king’s fork is missing.');
+trout(402, 'Non ho mani. Sono scagionata.', 'I have no hands. Case closed.');
+toad(414, 'Manca anche il re.', 'The king is missing too.');
+toad(428, 'Signora. Lei è accesa.', 'Madam. You are lit.', { cue: 'dark' });
+trout(440, 'È la luna.', 'It’s the moon.');
+toad(450, 'Da dentro.', 'From the inside.');
+trout(461, 'Ho una bella luce interiore.', 'I have a lovely inner light.');
+toad(474, 'Firmi il verbale. Tocchi il numero.', 'Sign the report. Touch the number.', { unsigned: true });
+toad(488, 'Il re è scappato verso l’armeria.', 'The king ran for the armoury.');
+trout(500, 'Correva forte, per la sua età.', 'Fast, too, for his age.');
+toad(513, 'Lei come lo sa?', 'How would you know?');
+trout(525, 'Intuito.', 'Intuition.');
+go(538, 3);
 
 // ---- 3. The armoury ------------------------------------------------------------------------------------------------
-toad(715, 'L’armatura del re. Vuota.', 'The king’s armour. Empty.');
-trout(740, 'È dimagrito.', 'He has lost weight.');
-toad(790, 'C’è una squama nell’elmo.', 'There is a fish scale in the helmet.', { cue: 'helmet' });
-trout(820, 'Ne perdo tante. È la stagione.', 'I shed. It’s the season.');
-toad(900, 'Le orme del re finiscono qui.', 'The king’s footprints end here.');
-trout(930, 'Avrà preso il volo.', 'He must have taken off.');
+toad(548, 'L’armatura del re. Vuota.', 'The king’s armour. Empty.');
+trout(564, 'È dimagrito.', 'He has lost weight.');
+toad(582, 'C’è una squama nell’elmo.', 'There is a fish scale in the helmet.', { cue: 'helmet' });
+trout(600, 'Ne perdo tante. È la stagione.', 'I shed. It’s the season.');
+toad(620, 'Il re com’era, secondo lei?', 'What was the king like, would you say?');
+trout(638, 'Tenero.', 'Tender.');
+toad(654, 'Tenero?', 'Tender?');
+trout(670, 'D’animo.', 'In spirit.');
+toad(700, 'Le orme del re finiscono qui.', 'The king’s footprints end here.');
+trout(720, 'Avrà preso il volo.', 'He must have taken off.');
+toad(750, 'Con quella pancia?', 'With that belly?');
+trout(772, 'Le pance non si commentano.', 'One doesn’t comment on bellies.');
+toad(804, 'Anche la sua è cresciuta.', 'Yours has grown as well.');
+trout(828, 'Ritenzione idrica.', 'Water retention.');
+toad(960, 'Mi giro un attimo. Non tocchi niente.', 'I am turning my back. Touch nothing.');
 toad(1000, 'Perché si è messa l’armatura?', 'Why are you wearing the armour?');
-trout(1024, 'Ho paura delle sberle.', 'I’m afraid of slaps.');
-toad(1090, 'Tre colpi lunghi, uno corto.', 'Three long knocks, one short.', { cue: 'code' });
-toad(1112, 'È il codice segreto del re.', 'That is the king’s secret code.');
-trout(1136, 'Che coincidenza.', 'What a coincidence.');
-toad(1164, 'Vuol dire «aprite».', 'It means “open up”.');
-toad(1230, 'Maestà? Dov’è?', 'Your Majesty? Where are you?');
-king(1252, 'Al buio.', 'In the dark.', { cue: 'knock' });
-king(1274, 'È umido.', 'It’s damp.');
-toad(1310, 'La voce viene dalla trota.', 'The voice is coming from the trout.');
-trout(1334, 'Faccio le imitazioni.', 'I do impressions.');
-toad(1360, 'Mi rifaccia il re.', 'Do the king again.');
-king(1384, 'Rospo, sono qui dentro.', 'Toad, I’m in here.');
-trout(1408, 'Visto? Identico.', 'See? Uncanny.');
-toad(1460, 'Torniamo dove è cominciato tutto.', 'Back to where it all began.');
-go(1480, 4);
+trout(1020, 'Ho paura delle sberle.', 'I’m afraid of slaps.');
+toad(1050, 'Tre colpi lunghi, uno corto.', 'Three long knocks, one short.', { cue: 'code' });
+toad(1070, 'È il codice segreto del re.', 'That is the king’s secret code.');
+trout(1090, 'Che coincidenza.', 'What a coincidence.');
+toad(1110, 'Vuol dire «aprite».', 'It means “open up”.');
+toad(1136, 'Maestà? Dov’è?', 'Your Majesty? Where are you?');
+king(1156, 'Al buio.', 'In the dark.', { cue: 'knock' });
+king(1174, 'È umido.', 'It’s damp.');
+toad(1198, 'La voce viene dalla trota.', 'The voice is coming from the trout.');
+trout(1218, 'Faccio le imitazioni.', 'I do impressions.');
+toad(1240, 'Mi rifaccia il re.', 'Do the king again.');
+king(1262, 'Rospo, sono qui dentro.', 'Toad, I’m in here.');
+trout(1284, 'Visto? Identico.', 'See? Uncanny.');
+toad(1320, 'Torniamo dove è cominciato tutto.', 'Back to where it all began.');
+go(1340, 4);
 
 // ---- 4. The bottom, where she fell -----------------------------------------------------------------------------------
-toad(1500, 'Lei è caduta qui.', 'This is where you fell.');
-trout(1540, 'Venivo a cena. Con una bottiglia.', 'I was coming to dinner. I brought a bottle.', { cue: 'bottle' });
-trout(1590, 'Lui aveva il coltello. E il limone.', 'He had the knife. And the lemon.');
-toad(1640, 'E poi?', 'And then?');
-trout(1670, 'Uno dei due doveva cenare.', 'One of us had to have dinner.');
-toad(1740, 'Signora. Ha mangiato il re.', 'Madam. You ate the king.');
-trout(1790, 'Un boccone.', 'One bite.');
-toad(1860, 'Lo restituisca.', 'Give him back.');
-trout(1910, 'Ormai siamo affezionati.', 'We’ve grown attached.');
-king(1990, 'Rospo, com’è il tempo?', 'Toad, how is the weather?');
-toad(2030, 'Umido, Maestà.', 'Damp, Your Majesty.');
-king(2070, 'Anche qui.', 'Here too.');
-trout(2170, 'Ho mangiato il re. Quindi regno io?', 'I ate the king. So do I reign?');
-toad(2210, 'Non ci provi.', 'Don’t even try.');
-king(2340, 'Qui ci starebbe un camino.', 'A fireplace would be nice in here.');
+toad(1356, 'Lei è caduta qui.', 'This is where you fell.');
+trout(1384, 'Venivo a cena. Con una bottiglia.', 'I was coming to dinner. I brought a bottle.', { cue: 'bottle' });
+trout(1414, 'Lui aveva il coltello. E il limone.', 'He had the knife. And the lemon.');
+toad(1444, 'E poi?', 'And then?');
+trout(1466, 'Uno dei due doveva cenare.', 'One of us had to have dinner.');
+toad(1500, 'Signora. Ha mangiato il re.', 'Madam. You ate the king.');
+trout(1530, 'Un boccone.', 'One bite.');
+toad(1560, 'Con la corona?', 'Crown and all?');
+trout(1586, 'Era la parte croccante.', 'That was the crunchy bit.');
+toad(1620, 'Lo restituisca.', 'Give him back.');
+trout(1650, 'Ormai siamo affezionati.', 'We’ve grown attached.');
+king(1700, 'Rospo, com’è il tempo?', 'Toad, how is the weather?');
+toad(1726, 'Umido, Maestà.', 'Damp, Your Majesty.');
+king(1752, 'Anche qui.', 'Here too.');
+king(1800, 'Ho ritrovato la forchetta.', 'I have found my fork.');
+trout(1870, 'Ho mangiato il re. Quindi regno io?', 'I ate the king. So do I reign?');
+toad(1900, 'Non ci provi.', 'Don’t even try.');
+king(1960, 'Qui ci starebbe un camino.', 'A fireplace would be nice in here.');
+toad(2000, 'Maestà, non si sistemi.', 'Your Majesty, don’t settle in.');
+king(2040, 'Ho già scelto le tende.', 'I’ve already picked the curtains.');
+trout(2100, 'A me nessuno chiede niente.', 'Nobody asks me anything.');
+toad(2134, 'Lei è la scena del delitto.', 'You are the scene of the crime.');
+toad(2200, 'Maestà, il regno la aspetta.', 'Your Majesty, the kingdom awaits.');
+king(2234, 'Che aspetti.', 'Let it.');
+king(2320, 'Qualcuno ha un fiammifero?', 'Has anybody got a match?');
+toad(2350, 'Maestà, no.', 'Your Majesty, no.');
+king(2410, 'Trovato.', 'Found one.');
 trout(2500, 'Ho un bruciore.', 'I have heartburn.', { cue: 'fire' });
-king(2530, 'Scusate. Ho acceso il camino.', 'Sorry. I lit the fire.');
-toad(2600, 'Basta. Facciamolo uscire.', 'Enough. Let us get him out.');
-toad(2650, 'Continui con le sberle. Sulla schiena.', 'Keep slapping. On the back.');
-king(2790, 'Chi bussa?', 'Who is knocking?');
-toad(2820, 'Siamo noi, Maestà.', 'It is us, Your Majesty.');
-trout(2930, 'Sta salendo qualcosa.', 'Something is coming up.');
+king(2526, 'Scusate. Ho acceso il camino.', 'Sorry. I lit the fire.');
+toad(2560, 'Basta. Facciamolo uscire.', 'Enough. Let us get him out.');
+toad(2590, 'Continui con le sberle. Sulla schiena.', 'Keep slapping. On the back.');
+king(2660, 'Chi bussa?', 'Who is knocking?');
+toad(2690, 'Siamo noi, Maestà.', 'It is us, Your Majesty.');
+king(2720, 'Non compro niente.', 'I’m not buying anything.');
+toad(2800, 'Più forte. Si è seduto.', 'Harder. He has sat down.');
+trout(2860, 'Si sta aggrappando.', 'He is holding on to something.');
+trout(2940, 'Sta salendo qualcosa.', 'Something is coming up.');
 go(3000, 5, { cue: 'rise' });
 
 // ---- 5. Dawn, and the castle out of the water ------------------------------------------------------------------------
@@ -174,7 +205,7 @@ trout(7540, 'Li rimandi indietro.', 'Send them back.');
 toad(10_000, 'Sua Maestà è d’oro.', 'Your Majesty is made of gold.');
 trout(10_050, 'Ricevo gente.', 'I’m having people over.');
 toad(25_000, 'Ha messo tutti i colori del regno.', 'You are wearing every colour in the kingdom.');
-trout(25_050, 'Così non mi schiero.', 'That way I don’t take sides.');
+trout(25_050, 'Non mi schiero. Ho amici su tutte le rive.', 'I don’t take sides. I have friends on every bank.');
 toad(50_000, 'Porta un anello, Maestà?', 'Is that a ring, Your Majesty?');
 trout(50_050, 'È di Saturno. Non si monti la testa.', 'It’s Saturn’s. Don’t flatter yourself.');
 toad(100_000, 'L’acqua scende. Riecco le scale.', 'The water is going down. The stairs are back.');
@@ -192,11 +223,11 @@ export const END = 3043;
 /** What is known so far, in a line each, for whoever comes back or asks the toad: from this beat, and until that one. */
 export const FACTS: readonly { at: number; till?: number; who: Who; line: readonly [string, string] }[] = [
   { at: -1, who: 'toad', line: ['Il re è sparito stanotte.', 'The king vanished last night.'] },
-  { at: 158, who: 'toad', line: ['La trota è caduta sul castello. È tutto allagato.', 'The trout fell on the castle. Everything is flooded.'] },
-  { at: 374, who: 'toad', line: ['Il re l’aveva invitata a cena. Come cena.', 'The king had asked her to dinner. As dinner.'] },
-  { at: 642, till: 1384, who: 'toad', line: ['Lei dice che non c’entra.', 'She says she had nothing to do with it.'] },
-  { at: 1384, till: END, who: 'toad', line: ['Il re è dentro la trota.', 'The king is inside the trout.'] },
-  { at: 1910, till: END, who: 'trout', line: ['Ormai siamo affezionati.', 'We’ve grown attached.'] },
+  { at: 204, who: 'toad', line: ['La trota è caduta sul castello. È tutto allagato.', 'The trout fell on the castle. Everything is flooded.'] },
+  { at: 351, who: 'toad', line: ['Il re l’aveva invitata a cena. Come cena.', 'The king had asked her to dinner. As dinner.'] },
+  { at: 500, till: 1262, who: 'toad', line: ['Lei dice che non c’entra.', 'She says she had nothing to do with it.'] },
+  { at: 1262, till: END, who: 'toad', line: ['Il re è dentro la trota.', 'The king is inside the trout.'] },
+  { at: 1650, till: END, who: 'trout', line: ['Ormai siamo affezionati.', 'We’ve grown attached.'] },
   { at: END, who: 'toad', line: ['Il re è uscito. Non gli è piaciuto. È rientrato.', 'The king came out. He didn’t like it. He went back in.'] },
   { at: END, who: 'toad', line: ['Adesso regna la trota.', 'Now the trout reigns.'] },
 ];

@@ -18,6 +18,9 @@ export class Water {
   private readonly texture: DataTexture;
   private readonly area = new Vector4(-WIDE / 2, 0.6 - LONG / 2, 1 / WIDE, 1 / LONG);
   private readonly deep = { value: new Color() };
+  private readonly mirror = { value: 0 };
+  /** Whether it reflects yet. */
+  clear = false;
   private left = 0;
   private still = 1e3;
 
@@ -38,7 +41,7 @@ export class Water {
             vAt = w.xyz;
             gl_Position = projectionMatrix * viewMatrix * w;
           }`,
-        fragmentShader: `uniform sampler2D tDiffuse, uWaves; uniform vec4 uArea, uThick; uniform float uTime;
+        fragmentShader: `uniform sampler2D tDiffuse, uWaves; uniform vec4 uArea, uThick; uniform float uTime, uMirror;
           uniform vec3 uDeep, uFog, uMoon; uniform vec4 uLamp[3]; uniform vec3 uGlow[3];
           varying vec4 vMirror; varying vec3 vAt;
           // Smooth between the cells, so that rings stay round up close.
@@ -60,7 +63,7 @@ export class Water {
             float fresnel = 0.1 + 0.9 * pow(1.0 - max(dot(n, v), 0.0), 3.0);
             vec4 at = vMirror;
             at.xy += vec2(slope.x * 0.3, slope.y * 0.75) * at.w * min(1.0, 14.0 / far);
-            vec3 mirror = texture2DProj(tDiffuse, at).rgb;
+            vec3 mirror = mix(uDeep, texture2DProj(tDiffuse, at).rgb, uMirror);
             vec3 c = mix(uDeep, mirror, clamp(fresnel * 1.25 + 0.12, 0.0, 0.86));
             // The crests of the waves catch the moon and the lamps.
             float crest = smoothstep(0.03, 0.28, length(slope));
@@ -79,7 +82,7 @@ export class Water {
       },
     });
     // (Reflector copies what it is given; these have to stay the shared ones.)
-    Object.assign((this.mesh.material as ShaderMaterial).uniforms, { uWaves: { value: this.texture }, uArea: { value: this.area }, uDeep: this.deep, uThick: air.uThick, uTime: air.uTime, uFog: air.uFog, uMoon: air.uMoon, uLamp: air.uLamp, uGlow: air.uGlow });
+    Object.assign((this.mesh.material as ShaderMaterial).uniforms, { uWaves: { value: this.texture }, uArea: { value: this.area }, uDeep: this.deep, uMirror: this.mirror, uThick: air.uThick, uTime: air.uTime, uFog: air.uFog, uMoon: air.uMoon, uLamp: air.uLamp, uGlow: air.uGlow });
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.position.set(0, FLOOR, -35);
     this.mesh.frustumCulled = false;
@@ -88,6 +91,7 @@ export class Water {
   without(...things: Object3D[]) {
     const draw = this.mesh.onBeforeRender;
     this.mesh.onBeforeRender = (...how) => {
+      if (!this.clear) return;
       const shown = things.filter((o) => o.visible);
       for (const o of shown) o.visible = false;
       draw.apply(this.mesh, how);
@@ -118,6 +122,7 @@ export class Water {
   }
 
   update(dt: number) {
+    if (this.clear) this.mirror.value = Math.min(1, this.mirror.value + dt * 2);
     if (this.still > 240) return;
     this.left = Math.min(this.left + dt, 0.05);
     let moved = false;

@@ -92,6 +92,7 @@ async function arrive() {
     canvas.classList.add('ready');
     setTimeout(() => {
       picture.remove();
+      made.reflect();
       // So that the road is there the moment the number is touched.
       import('./visit').catch(() => {});
     }, 500);

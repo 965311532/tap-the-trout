@@ -1,8 +1,7 @@
 // What is said hangs in the air in solid letters, under the name of whoever says it, for as long as it takes to read. Then
-// the letters drop into the water and are gone. The count is made of the same ones.
+// the letters crumble and are gone, before they reach the trout. The count is made of the same ones.
 import { BatchedMesh, BufferAttribute, Color, ExtrudeGeometry, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, ShapePath, Vector3 } from 'three';
 import GLYPHS from './glyphs.json';
-import { FLOOR } from './matter';
 
 const MANY = 200;
 const DEEP = 130;
@@ -43,6 +42,9 @@ interface Letter {
 }
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
+/** Seconds a letter takes to go. */
+const FADE = 0.3;
+
 export class Letters {
   readonly mesh: BatchedMesh;
   /** A little dark air behind the words, so that they can be read in front of anything. */
@@ -53,8 +55,6 @@ export class Letters {
   private speech: Letter[] = [];
   private digits: Letter[] = [];
   calm = false;
-  /** One of them falls into the water. */
-  onLand: (x: number, z: number, size: number) => void = () => {};
   private readonly m = new Matrix4();
   private readonly s = new Vector3();
   private readonly turn = new Quaternion();
@@ -154,7 +154,7 @@ export class Letters {
     this.smoke.scale.set(wide * 0.62 + 0.9, (lines.length * tall + small) * 0.72 + 0.35, 1);
     this.thick = 1;
   }
-  /** What was being said falls into the water. */
+  /** What was being said crumbles. */
   hush() {
     for (const l of this.speech) {
       if (this.calm || l.wait > 0) {
@@ -163,7 +163,7 @@ export class Letters {
       }
       l.fall = 0;
       l.wait = Math.random() * 0.05;
-      l.v.set(between(-0.5, 0.5), between(-4, -2.5), between(-0.3, 0.6));
+      l.v.set(between(-0.5, 0.5), between(-2.2, -1.2), between(-0.3, 0.6));
       l.spin.set(between(-2.5, 2.5), between(-1.5, 1.5), between(-2.5, 2.5));
     }
     this.speech = [];
@@ -232,13 +232,12 @@ export class Letters {
         l.p.addScaledVector(l.v, dt);
         const fast = l.spin.length();
         if (fast > 0.01) l.q.premultiply(this.turn.setFromAxisAngle(this.axis.copy(l.spin).divideScalar(fast), fast * dt));
-        if (l.p.y < FLOOR - l.size * 0.3 || l.fall > 3) {
-          this.onLand(l.p.x, l.p.z, l.size);
+        if (l.fall > FADE) {
           this.take(l);
           continue;
         }
       }
-      this.mesh.setMatrixAt(l.id, this.m.compose(l.p, l.q, this.s.setScalar(l.size * l.grown)));
+      this.mesh.setMatrixAt(l.id, this.m.compose(l.p, l.q, this.s.setScalar(l.size * l.grown * (l.fall < 0 ? 1 : Math.max(0, 1 - l.fall / FADE)))));
     }
   }
 }

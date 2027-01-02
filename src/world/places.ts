@@ -164,13 +164,15 @@ export const PLACES: readonly Place[] = [
       }
       kit.box(DARK, 40, 40, 1, [0, FLOOR - 1, -33]);
       for (const s of [-1, 1]) kit.box(DARK, 1, 30, 30, [s * 10, FLOOR - 1, -18]);
-      // The table, laid for two: a throne at one end, a large dish at the other.
-      const [y, z] = [FLOOR + 2.1, -19.5];
-      kit.box(PALE, 12, 0.5, 5, [0, FLOOR - 0.3, z]).box('#5a3620', 7, 0.22, 2.2, [0, y, z]).box('#d9cdb6', 7.1, 0.5, 2.3, [0, y - 0.24, z]);
-      for (const x of [-3, 3]) kit.box('#341f13', 0.3, 2.2, 1.6, [x, FLOOR, z]);
-      kit.box('#8a2620', 0.4, 4.4, 1.9, [-4.5, FLOOR + 0.2, z]).box('#e0a530', 0.5, 0.25, 2.2, [-4.5, FLOOR + 4.5, z]);
-      for (const s of [-1, 1]) kit.cone('#e0a530', 0.22, 0.7, [-4.5, FLOOR + 4.7, z + s * 0.9], 6);
-      kit.tube('#f0ecff', 0.55, 0.4, 0.1, [-2.5, y + 0.28, z + 0.4], 14).tube('#c9d2e8', 1, 0.7, 0.14, [2.3, y + 0.28, z + 0.3], 16);
+      // The table, laid for two: a plate at his chair, a large dish at the other.
+      const [y, z] = [FLOOR + 2.2, -18];
+      kit.box(PALE, 12, 0.5, 6, [0, FLOOR - 0.3, z]).box('#5a3620', 8.4, 0.22, 2.4, [0, y, z]).box('#d9cdb6', 8.5, 0.5, 2.5, [0, y - 0.24, z]);
+      for (const x of [-3.5, 3.5]) kit.box('#341f13', 0.35, 2.3, 1.6, [x, FLOOR, z]);
+      for (const x of [-2.5, 2.5]) {
+        kit.box('#a32c24', 1.5, 4.3, 0.3, [x, FLOOR + 0.2, z - 1.9]).box('#e0a530', 1.75, 0.2, 0.4, [x, FLOOR + 4.5, z - 1.9]);
+        for (const s of [-1, 1]) kit.cone('#e0a530', 0.2, 0.55, [x + s * 0.7, FLOOR + 4.7, z - 1.9], 6);
+      }
+      kit.tube('#f0ecff', 0.7, 0.5, 0.14, [-2.5, y + 0.28, z + 0.4], 14).tube('#c9d2e8', 1.25, 0.9, 0.18, [2.5, y + 0.28, z + 0.3], 16);
       for (const x of [-0.7, 0.7]) kit.tube('#e0a530', 0.06, 0.16, 0.8, [x, y + 0.26, z], 7).tube('#f4ead0', 0.1, 0.1, 0.6, [x, y + 1.05, z], 7).ball('!#ffc062', 0.16, [x, y + 1.85, z], [0.8, 1.6, 0.8]);
     },
   },

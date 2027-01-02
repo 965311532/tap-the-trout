@@ -105,6 +105,8 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement, paint: Paint, private readonly calm: boolean) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping;
+    // Asking each program how it went makes the page wait for the phone's graphics, one program after another.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     const { group, rig, dressed } = createTrout(paint, studio(this.renderer), this.marks, this.inside);
     this.trout = group;
     this.touch = picker(group, rig);
@@ -138,7 +140,6 @@ export class Stage {
       this.water.disturb(x, z, size * 2.2, Math.min(0.05, size * speed * 0.07));
       if (size > 0.03) this.onDrop(size);
     };
-    this.letters.onLand = (x, z, size) => this.water.disturb(x, z, size * 0.22, 0.03);
   }
 
   resize(width: number, height: number) {
@@ -289,6 +290,8 @@ export class Stage {
   /** From the inside. */
   knock(power = 1) {
     this.motion.knock(0.42 + between(-0.03, 0.03), this.calm ? 0.4 : power);
+    // For an instant he can be seen.
+    this.inside.uniform.value.x = this.glow + 0.8 * power;
     this.water.disturb(this.motion.place.x, 0, 0.5, 0.05 * power);
   }
   show(thing: Found) {
@@ -397,6 +400,15 @@ export class Stage {
   /** Makes everything ready to be drawn, off the main thread where the browser can. */
   ready() {
     return Promise.all([this.renderer.compileAsync(this.scene, this.camera), this.touch.prepare(this.renderer)]);
+  }
+  /** The mirror draws everything with programs of its own. The trout does not wait for them: the water clears later. */
+  reflect() {
+    this.renderer.setRenderTarget(this.water.mesh.getRenderTarget());
+    this.renderer.compile(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    const programs = [...this.renderer.info.programs!] as unknown as { isReady(): boolean }[];
+    const wait = () => void (programs.every((p) => p.isReady()) ? (this.water.clear = true) : setTimeout(wait, 30));
+    wait();
   }
 
   /** Fetches the skins. Later than the trout, which can do without. */
@@ -731,7 +743,7 @@ export class Stage {
       hot.set(look[0]).multiplyScalar(2.4 * flicker * (0.08 + 0.92 * air.uCandles.value));
     } else hot.setScalar(0);
     const inside = this.inside.uniform.value;
-    inside.x = soft(inside.x, this.glow, 2);
+    inside.x = soft(inside.x, this.glow, this.glow > inside.x ? 2 : 5);
     inside.z = soft(inside.z, this.blaze, 1);
     inside.y = time;
     belly.set(motion.place.x, motion.place.y - 0.3, motion.place.z + 0.8, 11);
