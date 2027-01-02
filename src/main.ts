@@ -29,8 +29,12 @@ let pretend = Math.max(0, Number(preview) || 0);
 const shown = () => count?.shown ?? pretend;
 // Whoever had taps before this story was told comes in where it has got to by now.
 let late = false;
+/** Slaps given on this page, and how many there were before it, when the story was joined. */
+let given = 0;
+let before = 0;
 function join() {
   late = true;
+  before = shown() - given;
   tale.join(shown());
   wardrobe.reach(tale.at);
 }
@@ -58,6 +62,7 @@ const image = async (url: string) => {
   await image.decode();
   return image;
 };
+const past = () => ({ window: tale.had('window'), dark: tale.had('dark'), fire: tale.had('fire'), out: tale.had('out'), crown: tale.had('crown') });
 async function arrive() {
   // A phone shows the trout less than 800 pixels long: half the paint is still more than it can show.
   const small = innerWidth * Math.min(2, devicePixelRatio) < 1000;
@@ -74,7 +79,7 @@ async function arrive() {
     document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = high;
   };
   made.resize(innerWidth, innerHeight);
-  made.open(tale.place, { window: tale.had('window'), dark: tale.had('dark'), fire: tale.had('fire'), out: tale.had('out'), crown: tale.had('crown') });
+  made.open(tale.place, past());
   made.count(figure(shown()));
   made.quiet = sound.quiet;
   mark(made);
@@ -226,13 +231,12 @@ function show() {
   mark();
 }
 let offline = false;
-/** Slaps given on this page. */
-let given = 0;
 if (count) count.onChange = () => {
   // The server remembers more than this browser does.
-  if (tale.fresh && !late && shown() > given + 30) {
+  if (tale.fresh && shown() - given > before + 30) {
     join();
-    stage?.travel(tale.place);
+    first.length = 0;
+    stage?.travel(tale.place, past());
     if (stage) remember();
     void stage?.wear(wardrobe.worn, true).catch(() => {});
   }

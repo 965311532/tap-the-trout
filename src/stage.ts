@@ -179,7 +179,7 @@ export class Stage {
 
   // ---- The place -----------------------------------------------------------------------------------------------------
 
-  /** Where they are when the page opens, with everything that has already happened. */
+  /** Puts them somewhere, with everything that has already happened. */
   open(place: number, past: Past) {
     this.arrive(place);
     this.lit = air.uLit.value = past.window ? 1 : 0;
@@ -241,13 +241,14 @@ export class Stage {
   }
 
   /** Down through the black water and up in the next place. */
-  travel(to: number) {
+  travel(to: number, past?: Past) {
     if (this.diving) return;
     this.diving = true;
     this.hush();
     this.motion.perform('dive', true);
     this.cover(0.35, () => {
-      this.arrive(to);
+      if (past) this.open(to, past);
+      else this.arrive(to);
       this.motion.jump();
     }, () => (this.diving = false));
   }
