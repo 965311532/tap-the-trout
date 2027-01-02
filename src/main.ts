@@ -203,7 +203,8 @@ function act(cue: Cue) {
   };
   if (cue === 'bell') ring();
   else if (cue === 'window') stage!.window();
-  else if (cue === 'knock') [100, 430].forEach((at) => knock(at, 1));
+  // And again while they wonder who it was.
+  else if (cue === 'knock') [100, 430, 1700, 2030].forEach((at) => knock(at, 1));
   else if (cue === 'code') [100, 650, 1200, 1560].forEach((at, i) => knock(at, i < 3 ? 1.15 : 0.7));
   else if (cue === 'letter' || cue === 'lemon' || cue === 'helmet' || cue === 'bottle') stage!.show(cue);
   else if (cue === 'dark') {

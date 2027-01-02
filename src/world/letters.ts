@@ -124,7 +124,7 @@ export class Letters {
   private line(text: string, x: number, y: number, z: number, size: number, colour: string, from: number, each: number) {
     for (const c of text) {
       const wide = width(c) * size;
-      if (c !== ' ') this.speech.push(this.make(c, colour, size, this.s.set(x + wide / 2, y, z), from + 0.16));
+      if (c !== ' ') this.speech.push(this.make(c, colour, size, this.s.set(x + wide / 2, y, z), from + FADE));
       x += wide;
       from += each;
     }
@@ -163,8 +163,8 @@ export class Letters {
       }
       l.fall = 0;
       l.wait = Math.random() * 0.05;
-      l.v.set(between(-0.5, 0.5), between(-2.2, -1.2), between(-0.3, 0.6));
-      l.spin.set(between(-2.5, 2.5), between(-1.5, 1.5), between(-2.5, 2.5));
+      l.v.set(between(-0.2, 0.2), between(-1.6, -1), between(-0.2, 0.2));
+      l.spin.set(between(-1.5, 1.5), between(-1, 1), between(-1.5, 1.5));
     }
     this.speech = [];
     this.thick = 0;

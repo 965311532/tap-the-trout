@@ -1,8 +1,8 @@
 // The story, whole, in both languages, and who decides when the next line is said.
 //
-// The king has vanished. The only witness is a trout that fell from the sky. His chamberlain, a toad, has you question
-// her by slaps, until it comes out that the king had invited her to dinner, that she was the dinner, and that she ate
-// first. He is still in there, knocking.
+// The king has vanished. The only witness is a trout that fell from the sky. His chamberlain, a toad, has you, the
+// king's hangman, question her by slaps, until it comes out that the king had invited her to dinner, that she was the
+// dinner, and that she ate first. He is still in there, knocking.
 
 const abroad = () => {
   const asked = new URLSearchParams(location.search);
@@ -48,7 +48,7 @@ const go = (at: number, to: number, more: Partial<Beat> = {}) => void all.push({
 // ---- 0. Night. A lake with the tops of a castle sticking out of it ---------------------------------------------------
 toad(-3, 'Stanotte è sparito il re.', 'The king vanished last night.');
 toad(-2, 'L’unica testimone è questa trota.', 'The only witness is this trout.');
-toad(-1, 'La interroghi. A sberle.', 'Question her. By slapping.');
+toad(-1, 'Boia, la interroghi. A sberle.', 'Hangman, question her. By slapping.');
 trout(1, 'Ahi.', 'Ow.');
 toad(6, 'Dov’è il re?', 'Where is the king?');
 trout(13, 'Quale re?', 'What king?');
@@ -75,9 +75,8 @@ toad(170, 'E tutta quest’acqua?', 'And all this water?');
 trout(181, 'Sono atterrata un po’ forte.', 'I landed rather hard.');
 toad(193, 'Sul castello.', 'On the castle.');
 trout(204, 'Era l’unico posto libero.', 'It was the only space free.');
-toad(217, 'Una finestra accesa. La sala da pranzo.', 'A lit window. The dining hall.', { cue: 'window' });
-toad(231, 'Il re cenava lì. Andiamo.', 'That is where the king was dining. Come.');
-go(243, 2);
+toad(217, 'Una finestra accesa. Andiamo.', 'A lit window. Come.', { cue: 'window' });
+go(228, 2);
 
 // ---- 2. The dining hall --------------------------------------------------------------------------------------------
 toad(250, 'Quelli sono i colori del re.', 'Those are the king’s colours.');
@@ -94,13 +93,12 @@ toad(364, 'E lei che cosa ha fatto?', 'And what did you do?');
 trout(377, 'Ho mangiato leggero.', 'I had something light.');
 toad(390, 'Manca la forchetta del re.', 'The king’s fork is missing.');
 trout(402, 'Non ho mani. Sono scagionata.', 'I have no hands. Case closed.');
-toad(414, 'Manca anche il re.', 'The king is missing too.');
-toad(428, 'Signora. Lei è accesa.', 'Madam. You are lit.', { cue: 'dark' });
-trout(440, 'È la luna.', 'It’s the moon.');
-toad(450, 'Da dentro.', 'From the inside.');
-trout(461, 'Ho una bella luce interiore.', 'I have a lovely inner light.');
-toad(474, 'Firmi il verbale. Tocchi il numero.', 'Sign the report. Touch the number.', { unsigned: true });
-toad(488, 'Il re è scappato verso l’armeria.', 'The king ran for the armoury.');
+toad(414, 'Signora. Lei è accesa.', 'Madam. You are lit.', { cue: 'dark' });
+trout(426, 'È la luna.', 'It’s the moon.');
+toad(436, 'Da dentro.', 'From the inside.');
+trout(447, 'Ho una bella luce interiore.', 'I have a lovely inner light.');
+toad(462, 'Boia, firmi il verbale. Tocchi il numero.', 'Hangman, sign the report. Touch the number.', { unsigned: true });
+toad(482, 'Il re è scappato verso l’armeria.', 'The king ran for the armoury.');
 trout(500, 'Correva forte, per la sua età.', 'Fast, too, for his age.');
 toad(513, 'Lei come lo sa?', 'How would you know?');
 trout(525, 'Intuito.', 'Intuition.');
@@ -170,7 +168,7 @@ king(2410, 'Trovato.', 'Found one.');
 trout(2500, 'Ho un bruciore.', 'I have heartburn.', { cue: 'fire' });
 king(2526, 'Scusate. Ho acceso il camino.', 'Sorry. I lit the fire.');
 toad(2560, 'Basta. Facciamolo uscire.', 'Enough. Let us get him out.');
-toad(2590, 'Continui con le sberle. Sulla schiena.', 'Keep slapping. On the back.');
+toad(2590, 'Boia, continui. Sulla schiena.', 'Hangman, keep going. On the back.');
 king(2660, 'Chi bussa?', 'Who is knocking?');
 toad(2690, 'Siamo noi, Maestà.', 'It is us, Your Majesty.');
 king(2720, 'Non compro niente.', 'I’m not buying anything.');

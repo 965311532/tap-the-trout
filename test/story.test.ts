@@ -42,11 +42,11 @@ test('the story is where it was left, in the same place, with what had happened'
   const store = memory();
   const tale = new Tale(store);
   assert.ok(tale.fresh);
-  listen(tale, 440);
+  listen(tale, 426);
   const later = new Tale(store);
   assert.ok(!later.fresh);
-  assert.deepEqual([later.at, later.place, later.had('dark'), later.had('fire')], [440, 2, true, false]);
-  assert.deepEqual(later.go(450, true)?.line?.[0], 'Da dentro.');
+  assert.deepEqual([later.at, later.place, later.had('dark'), later.had('fire')], [426, 2, true, false]);
+  assert.deepEqual(later.go(436, true)?.line?.[0], 'Da dentro.');
   later.forget();
   assert.equal(store.map.size, 0);
   assert.equal(later.at, -4);

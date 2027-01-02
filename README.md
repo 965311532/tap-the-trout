@@ -3,14 +3,14 @@
 Stanotte è sparito il re. L’unica testimone è una trota. La interroghi. A sberle: https://tapthetrout.com
 
 A dark fairy tale with a deadpan face, in the browser with [three.js](https://threejs.org). The king has vanished, his
-castle lies under a lake, and the only witness is a trout that fell from the sky. His chamberlain, a toad, has you question
-her by slaps. Each slap counts, and the count is how far the story has got.
+castle lies under a lake, and the only witness is a trout that fell from the sky. His chamberlain, a toad, has you, the
+king's hangman, question her by slaps. Each slap counts, and the count is how far the story has got.
 
 | Act | Slaps | Where |
 |---|---|---|
 | 1 | 0 | the lake: only the spires are left |
 | 2 | 60 | the bell tower |
-| 3 | 243 | the dining hall, laid for two |
+| 3 | 228 | the dining hall, laid for two |
 | 4 | 538 | the armoury |
 | 5 | 1,340 | the bottom, where she fell |
 | 6 | 3,000 | dawn |
