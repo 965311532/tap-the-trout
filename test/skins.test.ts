@@ -18,7 +18,7 @@ test('each skin is earned once, at its tap, and put on', () => {
   assert.deepEqual(earned.map(([n]) => n), [25, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000]);
   for (const n of [50_000, 100_000, 250_000, 500_000, PRO]) {
     assert.equal(w.reach(n - 1), null);
-    assert.equal(w.reach(n), w.best);
+    assert.equal(w.reach(n), w.worn);
     assert.equal(w.reach(n), null);
   }
   assert.equal(w.worn, SKINS.length - 1);
@@ -28,22 +28,17 @@ test('whoever tapped before there were skins gets the best one at once', () => {
   assert.equal(w.reach(103), at(100));
   assert.equal(w.reach(103), null);
 });
-test('they are still there next time, with the one chosen, even if the count is not', () => {
+test('it is still there next time, even if the count is not', () => {
   const store = memory();
-  const w = new Wardrobe(store);
-  w.reach(600);
-  w.wear(at(250));
+  new Wardrobe(store).reach(600);
   const later = new Wardrobe(store);
-  assert.deepEqual([later.best, later.worn, later.reach(3)], [at(500), at(250), null]);
+  assert.deepEqual([later.worn, later.reach(3)], [at(500), null]);
 });
-test('one that is not earned cannot be worn, nor can nonsense', () => {
-  const w = new Wardrobe(memory());
-  w.wear(3);
-  assert.equal(w.worn, 0);
-  for (const kept of ['{', '{"best":99,"worn":98}', '{"best":1,"worn":4}', 'null']) {
+test('whoever had chosen another skin in an earlier edition wears the best again, and nonsense is none', () => {
+  for (const [kept, worn] of [['{"best":5,"worn":2}', 5], ['{', 0], ['{"best":99,"worn":98}', 0], ['null', 0]] as const) {
     const store = memory();
     store.setItem('skin', kept);
-    assert.equal(new Wardrobe(store).worn, 0, kept);
+    assert.equal(new Wardrobe(store).worn, worn, kept);
   }
 });
 test('counting leaves the skin and the sound switch alone when a page opens', () => {
@@ -56,7 +51,7 @@ test('counting leaves the skin and the sound switch alone when a page opens', ()
   assert.equal(new Wardrobe(store).worn, at(100));
   assert.equal(store.getItem(QUIET), '1');
 });
-test('the preview opens at an earned threshold without changing the saved player or score', async () => {
+test('the preview plays without changing the saved player or score', async () => {
   const store = memory();
   const saved = new Wardrobe(store);
   saved.reach(103);
@@ -66,10 +61,8 @@ test('the preview opens at an earned threshold without changing the saved player
   try {
     Object.assign(globalThis, browser);
     const { device, preview } = await import('../src/device.ts?preview');
-    const tour = new Wardrobe(device);
-    tour.preview(Number(preview));
-    assert.deepEqual([tour.best, tour.worn], [SKINS.length - 1, 7]);
-    tour.wear(9);
+    assert.equal(preview, '5000');
+    new Wardrobe(device).reach(Number(preview));
     device.setItem(QUIET, '1');
     assert.deepEqual([...store.map], before);
   } finally {
@@ -78,11 +71,4 @@ test('the preview opens at an earned threshold without changing the saved player
       else Reflect.deleteProperty(globalThis, key);
     }
   }
-});
-
-test('thrown, she changes into the next one she has, and after the last starts again', () => {
-  const w = new Wardrobe(memory());
-  assert.equal(w.another(), null);
-  w.reach(250);
-  assert.deepEqual([w.another(), w.another(), w.another(), w.another()], [0, 1, 2, 3]);
 });

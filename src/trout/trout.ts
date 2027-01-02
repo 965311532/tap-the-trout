@@ -1,8 +1,9 @@
 // The trout you see: three skins (body, fins, eyes) over one rig.
-import { BackSide, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, type Material, type WebGLRenderer } from 'three';
+import { BackSide, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, type Material, type WebGLRenderer } from 'three';
+import type { Inside } from './inside';
 import type { Marks } from './marks';
 import { bodyGeometry, eyeGeometry, finGeometry } from './mesh';
-import { createRig, follow, shade, type Rig } from './rig';
+import { createRig, follow, type Rig } from './rig';
 
 /** The painted surfaces: colours, relief, fins. */
 export type Paint = { skin: HTMLImageElement; relief: HTMLImageElement; fins: HTMLImageElement };
@@ -19,7 +20,7 @@ const texture = (image: HTMLImageElement, colour: boolean) => {
 export const createWorn = () => ({ uSkin: { value: 0 }, uBefore: { value: 0 }, uSweep: { value: 2 }, uHeat: { value: 0 }, uClock: { value: 0 } });
 export type Worn = ReturnType<typeof createWorn>;
 
-/** A studio of soft lights over a pool: what the wet skin mirrors. */
+/** What her wet skin mirrors: the night, a moon above, a lamp low on her right. */
 export function studio(renderer: WebGLRenderer): Texture {
   const scene = new Scene();
   const room = new Mesh(
@@ -29,8 +30,8 @@ export function studio(renderer: WebGLRenderer): Texture {
       vertexShader: 'varying vec3 d; void main() { d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `varying vec3 d; void main() {
         float h = normalize(d).y;
-        vec3 c = mix(vec3(0.42, 0.55, 0.56), vec3(0.72, 0.8, 0.8), smoothstep(-0.05, 0.55, h));
-        c = mix(c, vec3(0.1, 0.25, 0.28), smoothstep(0.0, -0.5, h));
+        vec3 c = mix(vec3(0.17, 0.21, 0.4), vec3(0.13, 0.17, 0.36), smoothstep(-0.05, 0.55, h));
+        c = mix(c, vec3(0.03, 0.04, 0.1), smoothstep(0.0, -0.5, h));
         gl_FragColor = vec4(c, 1.0); }`,
     }),
   );
@@ -41,10 +42,10 @@ export function studio(renderer: WebGLRenderer): Texture {
     m.lookAt(0, 0, 0);
     scene.add(m);
   };
-  lamp(13, 3.2, 9, '#ffffff', -2, 11, 5);
-  lamp(3, 9, 3.2, '#fff1dc', -13, 3, 6);
-  lamp(16, 1.2, 4, '#e2fbff', 2, 4.5, -13);
-  lamp(4, 5, 2, '#ffe3d2', 13, 2, 7);
+  lamp(13, 3.2, 8, '#dfe6ff', -2, 11, 5);
+  lamp(3, 9, 2.4, '#b9c6ff', -13, 3, 6);
+  lamp(16, 1.2, 4, '#a9b8ff', 2, 4.5, -13);
+  lamp(4, 5, 3, '#ffab5a', 12, -4, 8);
   const pmrem = new PMREMGenerator(renderer);
   const out = pmrem.fromScene(scene, 0.012).texture;
   pmrem.dispose();
@@ -72,23 +73,18 @@ function wear(shader: Program, worn: Worn, dress: string, bare: string) {
 }
 
 /** `room`: what her wet skin mirrors. Nothing else in the scene shines. */
-export function createTrout(paint: Paint, room: Texture, marks?: Marks) {
+export function createTrout(paint: Paint, room: Texture, marks?: Marks, inside?: Inside) {
   const rig = createRig();
   const group = new Group();
   const maps = { skin: texture(paint.skin, true), relief: texture(paint.relief, false), fins: texture(paint.fins, true) };
-  const { body, fins, eyes } = materials(maps, rig, room, marks);
-  for (const [part, mesh] of Object.entries({ body: new Mesh(bodyGeometry(), body), eye: new Mesh(eyeGeometry(), eyes), fin: new Mesh(finGeometry(), fins) }) as ['body' | 'eye' | 'fin', Mesh][]) {
+  const { body, fins, eyes } = materials(maps, rig, room, marks, inside);
+  for (const mesh of [new Mesh(bodyGeometry(), body), new Mesh(eyeGeometry(), eyes), new Mesh(finGeometry(), fins)]) {
     mesh.frustumCulled = false;
-    mesh.castShadow = part !== 'eye';
-    const shadow = new MeshDepthMaterial(part === 'fin' ? { map: maps.fins, alphaTest: 0.35, side: DoubleSide } : {});
-    shadow.onBeforeCompile = (shader) => shade(shader, rig, part);
-    shadow.customProgramCacheKey = () => `shadow ${part}`;
-    mesh.customDepthMaterial = shadow;
     group.add(mesh);
   }
   /** The same trout able to wear skins: a second pair of materials, for whoever has one. */
   const dressed = (worn: Worn, dress: string) => {
-    const more = materials(maps, rig, room, marks, { worn, dress });
+    const more = materials(maps, rig, room, marks, inside, { worn, dress });
     const copy = new Group();
     const all = group.children as Mesh[];
     [more.body, null, more.fins].forEach((material, i) => material && copy.add(Object.assign(new Mesh(all[i]!.geometry, material), { frustumCulled: false })));
@@ -99,7 +95,7 @@ export function createTrout(paint: Paint, room: Texture, marks?: Marks) {
 }
 
 type Maps = Record<keyof Paint, Texture>;
-function materials(textures: Maps, rig: Rig, room: Texture, marks?: Marks, skins?: { worn: Worn; dress: string }) {
+function materials(textures: Maps, rig: Rig, room: Texture, marks?: Marks, inside?: Inside, skins?: { worn: Worn; dress: string }) {
   const body = new MeshPhysicalMaterial({
     map: textures.skin,
     bumpMap: textures.relief,
@@ -114,6 +110,7 @@ function materials(textures: Maps, rig: Rig, room: Texture, marks?: Marks, skins
     follow(shader, rig, 'body');
     if (skins) wear(shader, skins.worn, skins.dress, 'smoothstep(0.7, 0.4, vColor.g)');
     marks?.paint(shader, !!skins);
+    inside?.paint(shader);
     // Mother of pearl: the pale flank turns from rose to green as it leans away.
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_physical_fragment>',

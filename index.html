@@ -4,36 +4,37 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Tap the Trout</title>
-    <meta name="description" content="Una trota, un dito, un’Italia da attraversare a sberle." />
-    <meta name="theme-color" content="#0b5f5a" />
+    <meta name="description" content="Stanotte è sparito il re. L’unica testimone è una trota. La interroghi. A sberle." />
+    <meta name="theme-color" content="#0b0e33" />
     <link rel="canonical" href="https://www.tapthetrout.com/" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://www.tapthetrout.com/" />
     <meta property="og:locale" content="it_IT" />
-    <meta property="og:title" content="Tocca la trota" />
-    <meta property="og:description" content="Una trota, un dito, un’Italia da attraversare a sberle." />
+    <meta property="og:title" content="Stanotte è sparito il re." />
+    <meta property="og:description" content="L’unica testimone è una trota. La interroghi. A sberle." />
     <meta property="og:image" content="https://www.tapthetrout.com/share.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="/src/style.css" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <button id="water" type="button" aria-label="La trota. Toccala.">
+    <button id="water" type="button" aria-label="La trota. La tocchi.">
       <span id="still"><img src="/src/trout/still.webp" alt="" fetchpriority="high" /></span>
       <canvas id="pool"></canvas>
     </button>
     <h1 class="unseen">Tap the Trout</h1>
     <p id="spoken" class="unseen" aria-live="polite"></p>
-    <!-- What the stones, the radio and the numbers do, for whoever does not see them. -->
+    <!-- What the moon, the toad and his lantern do, for whoever does not see them. -->
     <nav class="unseen">
       <button id="board" type="button">Classifica</button>
+      <button id="recap" type="button">Riassunto</button>
       <button id="sound" type="button" aria-pressed="true">Suono</button>
       <a href="/privacy.html">Privacy</a>
     </nav>
     <form id="sign">
-      <input id="name" name="name" maxlength="16" aria-label="Il tuo nome" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" tabindex="-1" />
+      <input id="name" name="name" maxlength="16" aria-label="Il suo nome" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" tabindex="-1" />
     </form>
     <div id="bed"></div>
     <noscript>La trota vuole JavaScript.</noscript>

@@ -1,6 +1,6 @@
 @font-face {
-  font-family: Ultra;
-  src: url('/ultra.woff2') format('woff2');
+  font-family: 'Grenze Gotisch';
+  src: url('/grenze.woff2') format('woff2');
   font-display: swap;
 }
 * {
@@ -12,8 +12,8 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  /* The piazza at two in the afternoon, until the real one is there. */
-  background: linear-gradient(#0b5f5a, #f4dd6b 38%, #eda52c 38.2%);
+  /* The lake at night, until the real one is there. */
+  background: linear-gradient(#0b0e33, #27326e 40%, #0b1030 41%, #060a22);
 }
 #water {
   position: fixed;
@@ -34,7 +34,7 @@ body {
   cursor: pointer;
 }
 #water:focus-visible {
-  outline: 4px solid #fffaf0;
+  outline: 3px solid #cfd8ff;
   outline-offset: -6px;
 }
 #pool {
@@ -52,7 +52,7 @@ body {
   position: absolute;
   visibility: hidden;
   translate: -50% -50%;
-  filter: var(--skin, none) drop-shadow(26px 64px 0 #7a3f0a66);
+  filter: var(--skin, none);
 }
 #still img {
   display: block;
@@ -64,7 +64,7 @@ body {
   position: fixed;
   inset: auto 0 0;
   height: 12px;
-  background: var(--floor, #eda52c);
+  background: var(--floor, #060a22);
   pointer-events: none;
   z-index: -1;
 }
@@ -99,13 +99,14 @@ nav.unseen:focus-within {
 nav :is(button, a) {
   padding: 12px 18px;
   border: 0;
-  background: #fffaf0;
-  color: #1a1030;
-  font: 18px Ultra, serif;
+  background: #cfd8ff;
+  color: #0b0e33;
+  font: 20px 'Grenze Gotisch', serif;
   text-decoration: none;
 }
 noscript {
   position: fixed;
   inset: 20% 10% auto;
-  font: 32px Ultra, serif;
+  color: #cfd8ff;
+  font: 32px 'Grenze Gotisch', serif;
 }

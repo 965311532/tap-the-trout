@@ -2,7 +2,7 @@
 import { Count } from './count';
 import { device } from './device';
 import { Wardrobe } from './skins';
-import { english, Journey, say } from './story';
+import { english, say, Tale } from './story';
 
 document.documentElement.lang = english ? 'en' : 'it';
 for (const text of document.querySelectorAll('main')) text.hidden = text.lang !== document.documentElement.lang;
@@ -24,9 +24,10 @@ forget.addEventListener('click', async () => {
   const done = await count.forget();
   if (done) {
     new Wardrobe(device).forget();
-    new Journey(device).forget();
-    // What the last edition kept: a number, gifts.
+    new Tale(device).forget();
+    // What earlier editions kept.
     device.removeItem('lake');
+    device.removeItem('viaggio');
   }
   sure = false;
   forget.disabled = done;

@@ -1,8 +1,12 @@
 // Every sound is made on the spot: a soft squeeze and a little pocket of air escaping.
 import { device, QUIET } from './device';
-import { TUNES, type Tune } from './tune';
+import type { Who } from './story';
 
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+/** A slow tune in a minor key. Each slap is the next note of it, so it goes as fast as you do. */
+const TUNE = [50, 57, 62, 65, 64, 62, 57, 53, 48, 55, 60, 64, 62, 60, 55, 52, 46, 53, 58, 62, 60, 58, 53, 50, 45, 52, 57, 61, 64, 61, 57, 55];
+/** The lowest note of each place. */
+const GROUND = [38, 38, 34, 33, 31, 38];
+const hz = (note: number) => 440 * 2 ** ((note - 69) / 12);
 /** What some skins (their place in SKINS) add to a slap: tones from … to … Hz, how loud, how long, and how late. */
 const VOICES: Record<number, [from: number, to: number, loud: number, fade: number, late: number, kind?: OscillatorType][]> = {
   3: [[285, 420, 0.13, 0.12, 0.014, 'triangle']],
@@ -22,7 +26,7 @@ export class Sound {
   private context: AudioContext | null = null;
   private out!: AudioNode;
   private noise!: AudioBuffer;
-  private tune: Tune = 'barber';
+  private air: { gain: GainNode; voices: OscillatorNode[] } | null = null;
   private note = 0;
   private streak = 0;
   private last = -1;
@@ -124,56 +128,75 @@ export class Sound {
     if (this.skin === 6) this.hiss(t + 0.035, 'bandpass', 2400, 4100, 1.8, 0.18 * level, 0.12, 0.014);
   }
 
-  /** The music of a place, from the top. */
-  play(tune: Tune) {
-    if (this.tune === tune) return;
-    this.tune = tune;
-    this.note = 0;
-  }
-  /** The next note, plucked. Somebody who slaps in time is playing the tune. */
+  /** The next note, on something between a harp and a bell. */
   pluck() {
-    const c = this.context;
-    if (!this.ready || c!.state !== 'running') return;
-    const notes = TUNES[this.tune];
-    const f = 440 * 2 ** ((notes[this.note++ % notes.length]! - 69) / 12);
-    const t = c!.currentTime + 0.012;
-    this.tone(t, f, f, 0.2, 0.34, 0.006, 'triangle');
-    this.tone(t, f * 2, f * 2, 0.07, 0.2, 0.004, 'square');
-    this.tone(t, f / 2, f / 2, 0.13, 0.24, 0.006, 'triangle');
+    if (!this.ready || this.context!.state !== 'running') return;
+    const f = hz(TUNE[this.note++ % TUNE.length]!);
+    const t = this.context!.currentTime + 0.012;
+    this.tone(t, f * 2, f * 2, 0.11, 0.7, 0.004, 'triangle');
+    this.tone(t, f * 4.01, f * 4, 0.035, 0.4, 0.003);
+    this.tone(t, f, f, 0.1, 0.8, 0.01);
   }
 
-  /** A solid letter lands. */
-  clack(size: number, speed: number) {
-    if (!this.ready || Math.random() > 0.3 + size * 0.4) return;
-    const t = this.context!.currentTime;
-    const f = between(150, 260) / Math.max(0.5, size);
-    const loud = Math.min(0.2, 0.012 * speed * (0.5 + size * 0.5));
-    this.tone(t, f * 1.5, f, loud, 0.06, 0.002, 'triangle');
-    this.hiss(t, 'bandpass', f * 9, f * 4, 1.4, loud, 0.035);
+  /** The air of a place: two low notes that never quite agree. Silent while nobody is there. */
+  breathe(place: number, here: boolean) {
+    if (!this.ready) return;
+    const c = this.context!;
+    if (!this.air) {
+      if (!here) return;
+      const gain = new GainNode(c, { gain: 0 });
+      const soft = new BiquadFilterNode(c, { type: 'lowpass', frequency: 420 });
+      const voices = [0, 1, 2, 3].map((i) => {
+        const voice = new OscillatorNode(c, { type: i < 2 ? 'sawtooth' : 'triangle' });
+        voice.connect(new GainNode(c, { gain: [0.3, 0.3, 0.5, 0.25][i]! })).connect(soft);
+        voice.start();
+        return voice;
+      });
+      soft.connect(gain).connect(this.out);
+      this.air = { gain, voices };
+    }
+    const { gain, voices } = this.air;
+    const f = hz(GROUND[place]!);
+    [f, f * 1.006, f * 2, f * 2.997].forEach((to, i) => voices[i]!.frequency.setTargetAtTime(to, c.currentTime, 0.6));
+    gain.gain.setTargetAtTime(here ? 0.085 : 0, c.currentTime, here ? 1.5 : 0.25);
   }
 
-  /** What ends each place: a bell, steam, a stamp, a ball, washing, a curtain, a tap. */
-  blow(place: number) {
+  /** A few syllables of nothing. `inside`: through a wall of fish. */
+  speak(who: Who, text: string, inside = false) {
     if (!this.ready) return;
     const t = this.context!.currentTime;
-    this.tone(t, 130, 38, 0.8, 0.5);
-    this.hiss(t, 'lowpass', 2600, 200, 0.6, 1.6, 0.3);
-    if (place === 0) this.bell();
-    else if (place === 1) this.hiss(t, 'bandpass', 2200, 6400, 0.8, 1.5, 1.3, 0.05);
-    else if (place === 3) this.tone(t, 90, 420, 0.5, 0.35, 0.01, 'triangle');
-    else if (place === 4) this.hiss(t + 0.1, 'bandpass', 900, 300, 0.7, 1.4, 0.6, 0.08);
-    else if (place === 5) for (let i = 0; i < 22; i++) this.hiss(t + 0.3 + Math.random() * 1.2, 'bandpass', between(900, 1900), 800, 1.6, 0.5, 0.05);
+    const many = Math.min(9, 1 + Math.round(text.length / 5));
+    for (let i = 0; i < many; i++) {
+      const at = t + i * 0.085 + between(0, 0.02);
+      const last = i === many - 1 ? 0.84 : 1;
+      if (who === 'toad') for (let k = 0; k < 2; k++) this.tone(at + k * 0.022, between(96, 128) * last, 74, 0.2, 0.03, 0.004, 'square');
+      else if (who === 'king') this.tone(at, between(150, 195) * last, 130 * last, inside ? 0.26 : 0.2, 0.08, 0.012, inside ? 'sine' : 'sawtooth');
+      else this.tone(at, between(330, 430) * last * (who === 'mother' ? 0.6 : 1), 560 * last * (who === 'mother' ? 0.6 : 1), 0.15, 0.06, 0.01);
+    }
   }
 
-  /** Something wooden drops on a wet head. */
-  tonk() {
+  /** Knuckles on the inside of a fish. */
+  knock() {
     if (!this.ready) return;
     const t = this.context!.currentTime;
-    this.tone(t, 610, 520, 0.5, 0.16, 0.002, 'triangle');
-    this.tone(t, 1480, 1390, 0.2, 0.3);
+    this.tone(t, 170, 88, 0.95, 0.15, 0.002, 'triangle');
+    this.tone(t, 92, 50, 0.9, 0.2);
+    this.hiss(t, 'bandpass', 520, 260, 2, 0.8, 0.05);
   }
 
-  /** The toad, who has nothing to add. */
+  /** All the candles at once. */
+  blow() {
+    if (this.ready) this.hiss(this.context!.currentTime, 'bandpass', 1900, 340, 0.8, 1.1, 0.7, 0.08);
+  }
+  /** It had to come out. */
+  burp() {
+    if (!this.ready) return;
+    const t = this.context!.currentTime;
+    for (let i = 0; i < 16; i++) this.tone(t + i * 0.04, 92 + 42 * Math.sin(i * 0.5) + between(-6, 6), 70, 0.5, 0.05, 0.004, 'sawtooth');
+    this.hiss(t, 'lowpass', 900, 240, 2, 0.9, 0.7, 0.05);
+  }
+
+  /** The toad is disturbed. */
   croak() {
     if (!this.ready) return;
     const t = this.context!.currentTime;
@@ -219,14 +242,14 @@ export class Sound {
     this.tone(t, 1052, 1026, 0.07, 0.8);
   }
 
-  /** A little run of bubbles; longer for bigger milestones. */
+  /** New clothes: a cold little run up the strings. */
   cheer(notes: number) {
     if (!this.ready) return;
     const t = this.context!.currentTime + 0.05;
     for (let i = 0; i < notes; i++) {
-      const f = 392 * 2 ** (SCALE[i % SCALE.length]! / 12);
-      this.tone(t + i * 0.075, f, f * 1.01, 0.2, 0.32, 0.006, 'triangle');
-      this.tone(t + i * 0.075, f * 2, f * 2.6, 0.06, 0.09, 0.01);
+      const f = hz(62 + [0, 3, 7, 10, 12, 15, 19, 22, 24][i % 9]!);
+      this.tone(t + i * 0.07, f, f, 0.13, 0.5, 0.006, 'triangle');
+      this.tone(t + i * 0.07, f * 2, f * 2, 0.05, 0.3, 0.006);
     }
   }
 }
