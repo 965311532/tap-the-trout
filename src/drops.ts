@@ -46,7 +46,7 @@ export class Drops {
           #include <colorspace_fragment>
         }`,
     });
-    this.mesh = new InstancedMesh(new IcosahedronGeometry(1, 2), material, MANY);
+    this.mesh = new InstancedMesh(new IcosahedronGeometry(1, 1), material, MANY);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;

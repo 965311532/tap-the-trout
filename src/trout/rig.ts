@@ -149,11 +149,3 @@ export function follow(shader: WebGLProgramParametersWithUniforms, rig: Rig, par
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;\nvec3 posed = position;\npose(posed, objectNormal);')
     .replace('#include <begin_vertex>', 'vec3 transformed = posed;');
 }
-
-/** The same bends for what only leaves a shadow. */
-export function shade(shader: WebGLProgramParametersWithUniforms, rig: Rig, part: keyof typeof POSES) {
-  Object.assign(shader.uniforms, rig);
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\n${poseShader(part)}`)
-    .replace('#include <begin_vertex>', 'vec3 transformed = position;\nvec3 bent = normal;\npose(transformed, bent);');
-}

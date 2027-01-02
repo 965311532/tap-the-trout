@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Draws the trout as it is when the page opens, on nothing. Opened by still.ts. -->
 <script type="module">
-  import { DirectionalLight, NeutralToneMapping, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+  import { DirectionalLight, HemisphereLight, NeutralToneMapping, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
   import { Motion } from '../src/trout/motion.ts';
   import { createTrout, studio } from '../src/trout/trout.ts';
   import { DISTANCE, HOME, homeOnScreen, PITCH, STILL, view } from '../src/view.ts';
@@ -22,10 +22,11 @@
   renderer.toneMapping = NeutralToneMapping;
   renderer.setSize(Math.round(w * sharp), Math.round(h * sharp), false);
   const scene = new Scene();
-  const key = new DirectionalLight('#fff4e6', 2.3);
-  key.position.set(-3.5, 7, 6);
+  // The light of the lake, as in stage.ts.
+  const key = new DirectionalLight('#bdc5ff', 2.5);
+  key.position.set(-3.6, 7, 7);
   const { group, rig } = createTrout({ skin, relief, fins }, studio(renderer));
-  scene.add(key, group);
+  scene.add(key, new HemisphereLight('#6a72a2', '#141a3f', 2.3), group);
   const motion = new Motion(rig);
   motion.home.set(HOME, 0, 0);
   motion.jump();

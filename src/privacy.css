@@ -1,6 +1,6 @@
 @font-face {
-  font-family: Ultra;
-  src: url('/ultra.woff2') format('woff2');
+  font-family: 'Grenze Gotisch';
+  src: url('/grenze.woff2') format('woff2');
   font-display: swap;
 }
 * {
@@ -11,15 +11,15 @@ body {
   max-width: 38rem;
   margin: auto;
   padding: max(28px, env(safe-area-inset-top)) 22px 48px;
-  background: #e8472f;
-  color: #fffaf0;
+  background: #0b0e33;
+  color: #dfe3ff;
   font: 18px/1.5 Georgia, serif;
 }
 h1,
 h2,
 button,
 a {
-  font-family: Ultra, serif;
+  font-family: 'Grenze Gotisch', serif;
   font-weight: 400;
 }
 h1 {
@@ -29,7 +29,7 @@ h1 {
 }
 h2 {
   margin: 28px 0 6px;
-  color: #ffd23f;
+  color: #f0c878;
   font-size: 23px;
 }
 button,
@@ -39,17 +39,17 @@ a {
   padding: 14px 20px;
   border: 0;
   border-radius: 0;
-  background: #1a1030;
-  color: #fffaf0;
+  background: #27326e;
+  color: #dfe3ff;
   font-size: 18px;
   text-decoration: none;
   cursor: pointer;
 }
 a {
-  background: #ffd23f;
-  color: #1a1030;
+  background: #f0c878;
+  color: #0b0e33;
 }
 :focus-visible {
-  outline: 4px solid #fffaf0;
+  outline: 3px solid #dfe3ff;
   outline-offset: 3px;
 }

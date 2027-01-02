@@ -11,7 +11,7 @@ export const STILL = { wide: 7.6, high: 3.6 };
 export function view(width: number, height: number) {
   const aspect = width / height;
   // On a phone the trout spans the screen; on a wide one it keeps some water around it.
-  const across = Math.max(7.35 / clamp(1.28 - aspect * 0.5, 0.56, 0.95), 5.4 * aspect);
+  const across = Math.max(7.35 / clamp(1.28 - aspect * 0.5, 0.56, 0.95), 7.2 * aspect);
   const tall = across / aspect;
   const upright = tall > 9;
   const phone = width <= 560 && width < height;
@@ -21,9 +21,9 @@ export function view(width: number, height: number) {
     /** Held in a hand: the trout floats below the middle, where the thumb is. */
     upright,
     /** The height the camera looks at. */
-    aim: tall * (phone ? 0.125 : upright ? 0.085 : 0.025),
+    aim: tall * (phone ? 0.125 : upright ? 0.085 : 0.095),
     /** Where it swims to, from its lowest to its highest. */
-    range: upright ? [-0.35, Math.min(1.9, tall * 0.12)] : [-0.35, Math.max(0.2, tall * 0.1)],
+    range: upright ? [-0.5, 0.55] : [-0.35, 0.05],
     /** Pixels to a unit, at the trout. */
     unit: width / across,
   };

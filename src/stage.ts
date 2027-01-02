@@ -1,15 +1,17 @@
-// Everything you see on the way: the trout, the street she is slapped down, who stands there, and the camera that follows.
-import { Color, DirectionalLight, Fog, Group, HemisphereLight, Mesh, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
+// Everything you see: the trout, the place they are in, the toad on his stone, and what happens there.
+import { Color, DirectionalLight, Group, HemisphereLight, Mesh, NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Camera, type Object3D } from 'three';
 import { Drops } from './drops';
 import { SKINS } from './skins';
-import { Letters } from './world/letters';
-import { Backdrop, FLOOR, ring, rings, solid, standing } from './world/matter';
-import { hatter } from './world/hats';
+import { english, NAMES, type Who } from './story';
+import { crown, Evidence, King, Toad, type Thing as Found } from './world/cast';
 import { Kit } from './world/kit';
-import { pensioner, Toad } from './world/people';
-import { hand, PLACES, Setting } from './world/places';
-import { Plaque } from './world/plaque';
-import type { Avenue } from './world/avenue';
+import { Letters } from './world/letters';
+import { air, FLOOR, piece } from './world/matter';
+import { PLACES, type Place } from './world/places';
+import type { Road } from './world/road';
+import { Sky } from './world/sky';
+import { Veil, Water } from './world/water';
+import { Inside } from './trout/inside';
 import { clamp, ease, Motion, Spring, type Trick } from './trout/motion';
 import { picker } from './trout/touch';
 import { Marks } from './trout/marks';
@@ -17,11 +19,11 @@ import { createTrout, createWorn, studio, type Paint } from './trout/trout';
 import { DISTANCE, HOME, PITCH, view, type View } from './view';
 
 const FEWER = 0.7;
-/** How far one slap sends her down the street. */
-const STEP = 0.55;
-/** Seconds the last act of a place takes. */
-const ACT = 1.7;
 const between = (a: number, b: number) => a + Math.random() * (b - a);
+/** Colours of their voices. */
+const VOICE: Record<Who, string> = { toad: '#d3e58a', trout: '#eef0ff', king: '#ffb066', mother: '#ffc4ee' };
+/** How far away the count hangs in each place. */
+const FAR = [-58, -7.6, -28, -10.5, -34, -58];
 
 export interface Spot {
   /** Snout 0, end of the body 1, end of the tail fin 1.1. */
@@ -29,31 +31,41 @@ export interface Spot {
   /** Belly -1, back 1. */
   h: number;
 }
-/** Things that answer a finger, besides the trout. */
-export type Thing = 'count' | 'toad' | 'radio' | 'old' | 'local';
-type Stop = { place: number; round: number; left: number };
+/** What answers a finger, besides the trout. */
+export type Thing = 'count' | 'toad' | 'lantern';
+/** What has already happened, for whoever comes back. */
+export type Past = { window: boolean; dark: boolean; fire: boolean; out: boolean; crown: boolean };
 
 export class Stage {
   readonly motion: Motion;
   readonly marks = new Marks();
-  /** Half the size of the world you can see around the trout. */
-  readonly room = { x: 6, y: 4 };
   readonly renderer: WebGLRenderer;
+  private readonly room = { x: 6, y: 4 };
   private readonly scene = new Scene();
-  private readonly camera = new PerspectiveCamera(30, 1, 0.5, 130);
-  private readonly backdrop = new Backdrop();
+  private readonly camera = new PerspectiveCamera(30, 1, 0.5, 200);
+  private readonly sky = new Sky();
+  private readonly water = new Water();
+  private readonly veil = new Veil();
   private readonly drops = new Drops();
   private readonly letters = new Letters();
-  private readonly key = new DirectionalLight('#ffffff', 3);
+  private readonly key = new DirectionalLight('#ffffff', 2);
   private readonly fill = new HemisphereLight('#ffffff', '#ffffff', 1);
-  private readonly fog = new Fog('#ffffff', 26, 78);
+  private readonly toad = new Toad();
+  private readonly king = new King();
+  private readonly ledge: Mesh;
+  private readonly evidence = new Evidence();
   private readonly trout: Group;
+  private readonly inside = new Inside();
+  private readonly crown = crown();
+  private readonly flying = crown();
   private readonly touch: ReturnType<typeof picker>;
-  private readonly hat: ReturnType<typeof hatter>;
   private readonly dressed: ReturnType<typeof createTrout>['dressed'];
   private readonly worn = createWorn();
   /** Once the trout can wear skins. */
   private wardrobe: Promise<void> | null = null;
+  private set: Mesh | null = null;
+  place = 0;
+
   private view: View = view(1, 1);
   private readonly line = Array.from({ length: 29 }, () => ({ axis: new Vector3(), back: new Vector3(), belly: new Vector3() }));
   private width = 1;
@@ -65,80 +77,49 @@ export class Stage {
   private before = 0;
   private frames = 0;
   private settled = false;
-  private odd = false;
   private drip = 0;
-
-  // The way.
-  private here!: Setting;
-  private was: Setting | null = null;
-  private next: { stop: Stop; setting: Setting } | null = null;
-  private stop: Stop = { place: 0, round: 0, left: 50 };
-  private front = 1e4;
-  private act: { t: number; from: number; to: Stop } | null = null;
-  private goal = 0;
-  private travel = 0;
-  private readonly folk: ReturnType<typeof pensioner>[] = [];
-  private crowd = 0;
-  private readonly toad: Toad;
-  private readonly rival = new Group();
-  private readonly sign = new Plaque(3, 1.3, '#fffaf0', '#d2231a');
-  private rivalLeft = 0;
-  private fallen = -1;
   private number = '';
-  private beat = 0;
+  /** What is going on: each thing for its own time. */
+  private acts: { t: number; long: number; run: (k: number) => void }[] = [];
+  private candles = 1;
+  private lit = 0;
+  /** How brightly somebody shines inside her, and whether he has a fire. */
+  private glow = 0;
+  private blaze = 0;
   quiet = false;
 
-  // The camera: how it is pushed about, and how far it has looked up on its way to the avenue.
-  private readonly sway = [new Spring(1.1, 0.5), new Spring(1.3, 0.45), new Spring(1.6, 0.42)];
+  // The camera, and how it is pushed about.
+  private readonly sway = [new Spring(0.5, 0.9), new Spring(1.3, 0.5)];
   private shake = 0;
   private readonly lean = { x: 0, y: 0 };
-  private up = 0;
-  private avenue: Avenue | null = null;
-  private going: Avenue | null = null;
+  private road: Road | null = null;
+  private diving = false;
 
   onSplash: (power: number) => void = () => {};
   onDrop: (size: number) => void = () => {};
-  onLetter: (size: number, speed: number) => void = () => {};
-  onHit: (place: number) => void = () => {};
-  onArrive: (place: number) => void = () => {};
-  onHat: () => void = () => {};
-  onSmash: (speed: number) => void = () => {};
+  /** They have arrived. */
+  onPlace: (place: Place) => void = () => {};
   private readonly v = new Vector3();
   private readonly w = new Vector3();
 
-  constructor(private readonly canvas: HTMLCanvasElement, paint: Paint, private readonly calm: boolean) {
+  constructor(canvas: HTMLCanvasElement, paint: Paint, private readonly calm: boolean) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFShadowMap;
-    this.scene.fog = this.fog;
-    const { key } = this;
-    key.position.set(-5.5, 13, 3);
-    key.target.position.set(0, 0, -6);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1536, 1536);
-    Object.assign(key.shadow.camera, { left: -15, right: 15, top: 15, bottom: -14, near: 1, far: 46 });
-    key.shadow.camera.updateProjectionMatrix();
-    key.shadow.bias = -0.0008;
-    key.shadow.normalBias = 0.03;
-    const { group, rig, dressed } = createTrout(paint, studio(this.renderer), this.marks);
+    const { group, rig, dressed } = createTrout(paint, studio(this.renderer), this.marks, this.inside);
     this.trout = group;
     this.touch = picker(group, rig);
-    this.hat = hatter(group, rig);
-
     this.dressed = dressed;
-    const wood = solid(standing);
-    this.toad = new Toad(wood);
-    for (let i = 0; i < 5; i++) {
-      const old = pensioner(i, wood);
-      old.group.visible = false;
-      this.folk.push(old);
-      this.scene.add(old.group);
-    }
-    this.monument(wood);
-    this.drops.mesh.castShadow = false;
+    this.crown.scale.setScalar(1.3);
+    this.crown.visible = this.flying.visible = false;
+    group.add(this.crown);
+    // The stone he comes to stand on.
+    const rock = new Kit();
+    for (const [x, y, z, r] of [[0, -0.45, 0, 1.1], [0.85, -0.55, 0.25, 0.7], [-0.8, -0.6, 0.1, 0.6]] as const) rock.ball('^#6f7392', r, [x, y, z], [1.05, 0.62, 0.9]);
+    this.ledge = piece(rock);
+    this.ledge.visible = false;
+    this.water.without(this.letters.mesh, this.letters.smoke, this.veil.mesh, this.drops.mesh);
     this.letters.calm = calm;
-    this.scene.add(this.backdrop.sky, this.backdrop.ground, key, key.target, this.fill, group, this.drops.mesh, this.letters.mesh, this.toad.group, this.rival);
+    this.scene.add(this.sky.dome, this.sky.disc, this.water.mesh, this.veil.mesh, this.key, this.fill, group, this.drops.mesh, this.letters.mesh, this.letters.smoke, this.toad.group, this.ledge, this.king.group, this.evidence.group, this.flying);
     this.drops.water = FLOOR;
     this.motion = new Motion(rig);
     this.motion.calm = calm;
@@ -149,30 +130,15 @@ export class Stage {
       this.onceUnder?.();
       this.onceUnder = null;
     };
-    this.motion.onBounce = (power) => {
-      this.splash(power);
-      this.onSmash(power);
-    };
+    this.motion.onBounce = (power) => this.splash(power);
     this.motion.onShiver = () => {
       for (let i = 0; i < 5; i++) this.shed(between(1.5, 4));
     };
     this.drops.onLand = (x, z, size, speed) => {
-      if (size > 0.05) ring(x, z, Math.min(0.05, size * speed * 0.05));
+      this.water.disturb(x, z, size * 2.2, Math.min(0.05, size * speed * 0.07));
       if (size > 0.03) this.onDrop(size);
     };
-    this.letters.onLand = (size, speed) => this.onLetter(size, speed);
-  }
-
-  private monument(wood: MeshLambertMaterial) {
-    const base = new Mesh(new Kit().box('#fffaf0', 3.4, 1.9, 2, [0, 0.35, 0]).box('#e9dcc0', 3.8, 0.35, 2.4, [0, 0, 0]).box('#e9dcc0', 3.7, 0.25, 2.3, [0, 2.25, 0]).done(), wood);
-    const top = new Mesh(hand(new Kit(), '#fff1dc', '#d2231a', [0, 2.5, 0], 1.25).done(), wood);
-    for (const mesh of [base, top]) {
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-    }
-    this.sign.mesh.position.set(0, 1.3, 1.02);
-    this.rival.add(base, top, this.sign.mesh);
-    this.rival.visible = false;
+    this.letters.onLand = (x, z, size) => this.water.disturb(x, z, size * 0.22, 0.03);
   }
 
   resize(width: number, height: number) {
@@ -193,221 +159,237 @@ export class Stage {
     else if (Math.abs(this.motion.home.x) > Math.max(0.5, this.room.x - 3.75)) this.motion.home.x = HOME * this.motion.facing;
     if (!this.placed) this.motion.jump();
     this.placed = true;
-    const floor = this.onFloor(width * (width < height ? 0.83 : 0.77), height * (width < height ? 0.93 : 0.95));
-    if (floor) this.toad.group.position.set(floor.x, FLOOR, floor.z);
-    this.toad.group.rotation.y = -0.35;
-    this.avenue?.resize(width, height);
-    this.going?.resize(width, height);
-    if (this.number) this.count(this.number);
+    const tallish = width < height;
+    const stand = (o: Object3D, x: number, y: number, size: number) => {
+      const p = this.onFloor(width * x, height * y);
+      if (p) o.position.set(p.x, FLOOR, p.z);
+      o.scale.setScalar(size);
+    };
+    // The toad has the right-hand corner; what he finds, and the king, the left.
+    stand(this.toad.group, tallish ? 0.79 : 0.87, tallish ? 0.9 : 0.93, tallish ? 0.9 : 0.66);
+    stand(this.ledge, tallish ? 0.2 : 0.13, tallish ? 0.9 : 0.93, tallish ? 0.72 : 0.6);
+    stand(this.evidence.group, tallish ? 0.24 : 0.14, tallish ? 0.9 : 0.93, tallish ? 0.78 : 0.56);
+    this.toad.group.rotation.y = -0.3;
+    this.ledge.rotation.y = 0.3;
+    this.road?.resize(width, height);
+    this.hang();
     this.sharpen();
   }
 
-  // ---- The way -------------------------------------------------------------------------------------------------------
+  // ---- The place -----------------------------------------------------------------------------------------------------
 
-  /** The first place, standing when the curtain goes up. */
-  open(stop: Stop) {
-    this.stop = stop;
-    this.here = new Setting(PLACES[stop.place]!);
-    this.here.front(1e4, true);
-    this.scene.add(this.here.root);
-    for (let i = 0; i < 2; i++) this.backdrop.paint(...this.colours(stop));
-    this.light(stop, 1);
-    this.front = 1e4;
+  /** Where they are when the page opens, with everything that has already happened. */
+  open(place: number, past: Past) {
+    this.arrive(place);
+    this.lit = air.uLit.value = past.window ? 1 : 0;
+    if (past.dark) {
+      this.glow = this.inside.uniform.value.x = 1;
+      if (place === 2) this.candles = air.uCandles.value = 0;
+    }
+    if (past.fire) this.blaze = this.inside.uniform.value.z = 1;
+    if (past.out) {
+      this.ledge.visible = !past.crown;
+      this.crown.visible = past.crown;
+      if (!past.crown) {
+        this.glow = this.inside.uniform.value.x = 0;
+        this.king.group.visible = true;
+        this.stand();
+      }
+    }
   }
-  private colours({ place, round }: Stop) {
-    const { floor, sky } = PLACES[place]!;
-    // Every other time round it is night, and every third somebody has been at the colours.
-    const at = (c: string, by: [number, number, number]) => `#${new Color(c).offsetHSL(...by).getHexString()}`;
-    const change: [number, number, number] = round % 3 === 1 ? [0.02, -0.05, -0.2] : round % 3 === 2 ? [0.42, 0.05, 0] : [0, 0, 0];
-    return [{ ...floor, a: at(floor.a, change), b: at(floor.b, change) }, [at(sky[0], change), at(sky[1], change)]] as const as [typeof floor, typeof sky];
+  private arrive(index: number) {
+    const place = PLACES[index]!;
+    this.place = index;
+    if (this.set) {
+      this.scene.remove(this.set);
+      this.set.geometry.dispose();
+    }
+    const kit = new Kit();
+    place.build(kit);
+    this.set = piece(kit);
+    this.scene.add(this.set);
+    this.candles = air.uCandles.value = 1;
+    this.evidence.show(null);
+    this.ledge.visible = false;
+    this.paint(place);
+    this.letters.paint(place.ink, place.deep);
+    this.hang();
+    this.onPlace(place);
   }
-  private light(stop: Stop, k: number) {
-    const [key, power, shade, fill] = PLACES[stop.place]!.light;
-    const night = stop.round % 3 === 1 ? 0.72 : 1;
-    this.key.color.lerp(this.tint.set(key), k);
-    this.key.intensity += (power * night - this.key.intensity) * k;
-    // What the sun does not reach is not grey: it is the colour of the shade.
-    this.fill.color.lerp(this.tint.set(shade), k);
-    this.fill.groundColor.lerp(this.tint.set(shade), k);
-    this.fill.intensity += (fill - this.fill.intensity) * k;
+  private paint(place: Place) {
+    const [colour, x, y, z] = place.moon;
+    air.uMoon.value.set(colour);
+    air.uMoonAt.value.set(x, y, z).normalize();
+    air.uAbove.value.set(place.above);
+    air.uBelow.value.set(place.below);
+    air.uFog.value.set(place.fog);
+    air.uThick.value.set(place.thick[0], place.thick[1], 0, 0);
+    this.water.paint(place.deep);
+    this.sky.paint(place.high, place.shine, ...place.night, place.disc);
+    // She is always lit a little better than the stones.
+    this.key.color.set(colour).lerp(this.tint.set('#ffffff'), 0.45);
+    this.key.position.set(x * 6 - 1.5, 7, 7);
+    this.key.intensity = 2.5;
+    this.fill.color.set(place.above).lerp(this.tint, 0.3);
+    this.fill.groundColor.set(place.below);
+    this.fill.intensity = 2.3;
   }
   private readonly tint = new Color();
-  get ink() {
-    return PLACES[this.stop.place]!.ink;
-  }
-  get tune() {
-    return PLACES[this.stop.place]!.tune;
+  get here() {
+    return PLACES[this.place]!;
   }
 
-  /** One slap further. */
-  advance(left: number) {
-    this.stop.left = left;
-    this.goal += STEP;
+  /** Down through the black water and up in the next place. */
+  travel(to: number) {
+    if (this.diving) return;
+    this.diving = true;
+    this.hush();
+    this.motion.perform('dive', true);
+    this.cover(0.35, () => {
+      this.arrive(to);
+      this.motion.jump();
+    }, () => (this.diving = false));
   }
-  /** Gets the next place ready before it is wanted. */
-  prepare(stop: Stop) {
-    if (this.next?.stop.place === stop.place || this.act) return;
-    const setting = new Setting(PLACES[stop.place]!);
-    setting.front(0, true);
-    setting.root.visible = false;
-    this.scene.add(setting.root);
-    this.next = { stop, setting };
-  }
-  /** The last act, and on. */
-  leave(to: Stop) {
-    if (this.act) return;
-    this.prepare(to);
-    this.act = { t: 0, from: this.here.act.mesh.position.z, to };
-  }
-  get leaving() {
-    return !!this.act;
-  }
-
-  private street(dt: number) {
-    const { time } = this.motion;
-    const k = this.calm ? 1 : 1 - Math.exp(-dt * 4.5);
-    const moved = (this.goal - this.travel) * k;
-    this.travel += moved;
-    this.backdrop.travel = this.travel;
-    this.here.scroll(this.travel);
-    this.was?.scroll(this.travel);
-    this.letters.update(dt, moved, 9);
-
-    const { act, here } = this;
-    if (act) {
-      act.t = Math.min(1, act.t + dt / ACT);
-      here.act.play(this.calm ? 0 : act.t, act.from);
-      if (act.t >= here.act.hit) this.strike();
-    } else {
-      // It comes closer with every slap.
-      const near = 1 - clamp(this.stop.left * STEP, 0, 62) / 62;
-      const to = -11 - 62 * (1 - near);
-      here.act.mesh.position.z += (to - here.act.mesh.position.z) * (this.calm ? 1 : Math.min(1, dt * 4));
-      here.act.approach(near, time);
-    }
-    if (this.front < 400) {
-      this.front += dt * (this.calm ? 1e4 : 24 + this.front * 1.1);
-      this.backdrop.front = this.front;
-      this.here.front(this.front, true);
-      this.was?.front(this.front, false);
-      if (this.front > 120 && this.was) {
-        this.was.dispose();
-        this.was = null;
+  /** The water closes over the eye, something changes, and it opens again. */
+  private cover(after: number, change: () => void, done: () => void = () => {}) {
+    const down = this.calm ? 0.25 : 0.55;
+    const long = after + down + 0.12 + down;
+    let changed = false;
+    this.act(long, (k) => {
+      const t = k * long - after;
+      const over = t < down ? ease(0, down, t) : 1 - ease(down + 0.12, down * 2 + 0.12, t);
+      if (!changed && t >= down) {
+        changed = true;
+        change();
       }
-      this.light(this.stop, Math.min(1, dt * 5));
-    }
-    this.backdrop.haze(this.fog.color, clamp((this.front - 20) / 30, 0, 1));
-    for (const person of [this.here.local, this.was?.local]) {
-      if (!person) continue;
-      person.group.rotation.y = -0.45;
-      person.update(dt, time);
-    }
-    this.folk.forEach((old, i) => {
-      const on = i < this.crowd;
-      const { position } = old.group;
-      if (on && !old.group.visible) {
-        old.group.visible = true;
-        position.set(-3 - i * 0.9, FLOOR, -40);
-      }
-      if (!on) return;
-      // They fall behind when she goes fast, and come trotting after.
-      position.z += moved * 0.5;
-      const to = -3.9 - i * 1.55;
-      const step = clamp((to - position.z) * 2.2, -9, 26) * dt;
-      position.z += step;
-      if (Math.abs(step) > dt * 1.2) old.jump(2.6);
-      old.group.rotation.y = 0.55 + 0.1 * i;
-      old.update(dt, time);
+      this.veil.set(k === 1 ? 0 : over, this.tint.set(this.road ? '#101a45' : this.here.fog), this.width / this.height);
+      if (k === 1) done();
     });
-    this.beat = Math.max(0, this.beat - dt * 4);
-    this.toad.update(dt, time, this.quiet, this.beat);
-    this.passing(dt);
+  }
+  private act(long: number, run: (k: number) => void) {
+    this.acts.push({ t: 0, long, run });
+  }
+  private later(seconds: number, run: () => void) {
+    this.act(seconds, (k) => k === 1 && run());
+  }
+  /** While it is going on, nobody says anything. */
+  get travelling() {
+    return this.diving;
   }
 
-  /** The last act hits her, and the new place runs out from under her. */
-  private strike() {
-    const { act } = this;
-    if (!act) return;
-    const { noise } = this.here.act;
-    this.letters.hush(this.motion.place);
-    this.shake = 1;
-    ring(0, 0, 1.7);
-    this.letters.nudge();
-    this.onHit(this.stop.place);
-    if (!this.calm) this.letters.shout(noise, this.v.set(0, 1.2, 1.5), this.ink[0], Math.min(1.7, (this.room.x * 1.7) / (noise.length * 0.72)));
-    if (this.was) this.was.dispose();
-    this.was = this.here;
-    this.here = this.next!.setting;
-    this.here.root.visible = true;
-    this.next = null;
-    this.stop = act.to;
-    // The piece that struck goes flat with its place, but finishes its turn first.
-    const old = this.was;
-    const play = old.act;
-    const finish = { t: act.t };
-    this.ending = (dt) => {
-      finish.t = Math.min(1, finish.t + dt / ACT);
-      play.play(finish.t, act.from);
-      if (finish.t >= 1) this.ending = null;
-    };
-    this.act = null;
-    this.front = 0;
-    this.backdrop.paint(...this.colours(act.to));
-    this.letters.paint(this.ink[0]);
-    for (let i = 0; i < 3; i++) this.sway[i]!.kick(between(-0.5, 0.5), 0.1);
-    this.motion.perform(this.calm ? 'hop' : 'dive', true);
-    this.onArrive(act.to.place);
-  }
-  private ending: ((dt: number) => void) | null = null;
+  // ---- What happens --------------------------------------------------------------------------------------------------
 
-  /** How many old men have come to watch. */
-  watchers(n: number) {
-    this.crowd = Math.min(this.folk.length, n);
+  ring(much = 1.5) {
+    this.sky.beat(much);
+    this.water.disturb(0, -3, 1, 0.1);
+  }
+  window() {
+    this.lit = 1;
+  }
+  /** From the inside. */
+  knock(power = 1) {
+    this.motion.knock(0.42 + between(-0.03, 0.03), this.calm ? 0.4 : power);
+    this.water.disturb(this.motion.place.x, 0, 0.5, 0.05 * power);
+  }
+  show(thing: Found) {
+    this.evidence.show(thing);
+    this.water.disturb(this.evidence.group.position.x, this.evidence.group.position.z, 0.5, 0.12);
+  }
+  /** The candles go out, and she does not. */
+  dark() {
+    this.candles = 0;
+    this.glow = 1;
+  }
+  fire() {
+    this.blaze = 1;
   }
 
-  // ---- Whoever is ahead ----------------------------------------------------------------------------------------------
-
-  /** The monument of the next one on the board, this many slaps away. */
-  ahead(who: { name: string; left: number } | null) {
-    if (this.fallen >= 0) return;
-    if (!who) {
-      this.rival.visible = false;
-      return;
-    }
-    if (!this.rival.visible) this.rival.position.z = -66;
-    this.rival.visible = true;
-    this.rivalLeft = who.left;
-    if (this.named !== who.name) {
-      this.named = who.name;
-      void document.fonts.load('60px Ultra', who.name).finally(() => this.sign.write([who.name]));
-    }
+  private mouth(into: Vector3) {
+    return into.copy(this.motion.outline(this.line)[0]!.axis);
   }
-  private named = '';
-  /** She has passed it. Down it goes. */
-  overtake() {
-    if (!this.rival.visible || this.fallen >= 0) return;
-    this.fallen = 0;
+  private stand() {
+    this.king.group.position.copy(this.ledge.position).y += 0.14;
+    this.king.group.rotation.set(0, 0.42, 0);
+    this.king.group.scale.copy(this.ledge.scale).multiplyScalar(1.12);
   }
-  private passing(dt: number) {
-    if (!this.rival.visible) return;
-    const { rival } = this;
-    const to = -8.5 - clamp(this.rivalLeft * STEP, 0, 56);
-    if (this.fallen < 0) {
-      rival.position.z += (to - rival.position.z) * Math.min(1, dt * 4);
-      // Far away it stands by the road; it has to get out of the way of nobody.
-      rival.position.x = 2.4;
-      rival.position.y = FLOOR;
-      rival.rotation.set(0, -0.28, 0);
-      return;
-    }
-    this.fallen += dt;
-    rival.rotation.set(-1.45 * ease(0, 0.55, this.fallen) ** 2, -0.28, 0.2 * ease(0, 0.5, this.fallen));
-    rival.position.y = FLOOR - 4 * ease(0.9, 1.6, this.fallen);
-    if (this.fallen > 1.7) {
-      this.fallen = -1;
-      rival.visible = false;
-      this.named = '';
-    }
+  /** She brings him up. */
+  out() {
+    this.ledge.visible = true;
+    const inside = this.inside.uniform.value;
+    const from = new Vector3();
+    const size = this.ledge.scale.x * 1.12;
+    this.act(0.7, (k) => {
+      inside.w = ease(0, 1, k);
+      if (k < 1) return this.motion.knock(0.42 - 0.34 * k, 0.5);
+      this.glow = inside.x = inside.w = 0;
+      this.motion.press(0.1, 0.5, 1.6);
+      this.shake = this.calm ? 0 : 0.7;
+      this.mouth(from);
+      this.king.group.visible = true;
+      const way = this.motion.facing;
+      for (let i = 0; i < 40; i++) this.drops.add(from.x, from.y, from.z + 0.2, -way * between(1, 7), between(0, 6), between(-1, 3), between(0.03, 0.1));
+      this.act(this.calm ? 0.01 : 1.15, (j) => {
+        const { group } = this.king;
+        this.stand();
+        if (j < 1) {
+          // Head over heels, high over the water, and never out of the picture.
+          const spin = (1 - ease(0, 1, j)) * 6.28;
+          group.scale.setScalar(size * (0.35 + 0.65 * ease(0, 0.6, j)));
+          const half = 1.3 * group.scale.x;
+          const to = this.v.copy(group.position).setY(group.position.y + half);
+          const top = this.w.set(from.x * 0.1, from.y + 7.5, 1);
+          group.position.copy(from).multiplyScalar((1 - j) ** 2).addScaledVector(top, 2 * j * (1 - j)).addScaledVector(to, j * j);
+          group.position.x += Math.sin(spin) * half;
+          group.position.y -= Math.cos(spin) * half;
+          group.rotation.z = spin;
+          return;
+        }
+        this.water.disturb(group.position.x, group.position.z + 0.6, 0.8, 0.2);
+        this.onSplash(0.5);
+      });
+    });
+  }
+  /** He gives her the crown and goes back in. */
+  abdicate() {
+    const from = new Vector3();
+    const to = new Vector3();
+    this.act(this.calm ? 0.01 : 0.9, (k) => {
+      if (!this.flying.visible) {
+        this.king.crown.getWorldPosition(from);
+        this.king.crown.visible = false;
+        this.flying.visible = true;
+      }
+      to.copy(this.motion.outline(this.line)[5]!.back);
+      this.flying.position.lerpVectors(from, to, ease(0, 1, k)).y += 5 * k * (1 - k);
+      this.flying.scale.setScalar(this.ledge.scale.x + (1.3 - this.ledge.scale.x) * k);
+      this.flying.rotation.set(0, 0, k * 6.28);
+      if (k < 1) return;
+      this.flying.visible = false;
+      this.crown.visible = true;
+      this.motion.press(0.12, 1, 0.5);
+    });
+    this.later(1.5, () => {
+      const { group } = this.king;
+      this.stand();
+      from.copy(group.position);
+      const size = group.scale.x;
+      this.act(this.calm ? 0.01 : 0.95, (k) => {
+        this.mouth(to);
+        group.position.lerpVectors(from, to, ease(0, 1, k)).y += 7 * k * (1 - k);
+        group.scale.setScalar(size * (1 - 0.8 * ease(0.35, 1, k)));
+        group.rotation.z = 1.6 * ease(0.3, 1, k);
+        if (k < 1) return;
+        group.visible = this.ledge.visible = false;
+        this.king.crown.visible = true;
+        this.glow = 1;
+        // Down he goes.
+        const inside = this.inside.uniform.value;
+        this.act(0.6, (j) => {
+          inside.w = 1 - j;
+          this.motion.knock(0.08 + 0.34 * j, 0.5);
+        });
+      });
+    });
   }
 
   // ---- What she wears ------------------------------------------------------------------------------------------------
@@ -438,48 +420,46 @@ export class Stage {
     const { uSkin, uBefore, uSweep } = this.worn;
     uBefore.value = uSkin.value;
     uSkin.value = skin;
-    uSweep.value = slowly && !this.motion.calm ? -0.15 : 2;
+    uSweep.value = slowly && !this.calm ? -0.15 : 2;
     this.drops.dye(SKINS[skin]!.drops);
-  }
-  /** The hat of the day, out of the sky or already on. */
-  crown(hat: number, falling: boolean) {
-    this.hat.wear(hat, falling && !this.calm);
   }
 
   // ---- Words ---------------------------------------------------------------------------------------------------------
 
-  /** Where the count hangs: big, in the sky. */
+  /** The count, on the face of whatever hangs there. */
   count(text: string) {
     this.number = text;
+    this.hang();
+  }
+  private hang() {
     const wide = this.width > this.height;
-    const at = this.at(0.5, wide ? 0.13 : 0.165, -3.5);
-    const unit = this.room.x * ((DISTANCE + 3.5) / DISTANCE);
-    this.letters.number(text, at, unit * (wide ? 0.7 : 1.66), wide ? this.room.y * 0.62 : Math.min(3.9, this.room.y * 0.66), this.ink[0]);
+    const far = FAR[this.place]!;
+    const at = this.at(0.5, wide ? 0.155 : 0.16, far);
+    const unit = (DISTANCE - far) / DISTANCE;
+    const r = (wide ? this.room.y * 0.26 : Math.min(this.room.x * 0.56, this.room.y * 0.27)) * unit;
+    this.sky.disc.position.copy(at);
+    this.sky.disc.scale.setScalar(r);
+    const { disc, ink } = this.here;
+    const room = { moon: 1.6, bell: 1.28, rose: 1.12, shield: 1.3, well: 1.6, sun: 1.6 }[disc];
+    at.z += r * (disc === 'bell' ? 1.2 : 0.2);
+    if (disc === 'bell') at.y -= r * 0.12;
+    if (this.number) this.letters.number(this.number, at, r * room, r * 1.05, ink);
   }
 
-  /** Somebody says something. Returns how many seconds it takes to read. */
-  speak(who: 't' | 'p' | 'l' | 'toad', text: string) {
+  /** Somebody says something. */
+  speak(who: Who, text: string, seconds: number) {
     const wide = this.width > this.height;
-    const at = this.at(0.5, wide ? 0.315 : 0.395, -0.6);
-    const mouth = this.w;
-    if (who === 't') mouth.copy(this.motion.outline(this.line)[1]!.axis);
-    else if (who === 'toad') {
-      mouth.copy(this.toad.group.position).y += 1.6;
-      this.toad.slap();
-    } else {
-      const person = who === 'p' ? this.folk[Math.floor(Math.random() * Math.max(1, this.crowd))]! : this.here.local;
-      mouth.copy(person.group.position).y += 3;
-      person.speak();
-    }
-    const colour = who === 't' ? this.ink[1] : who === 'l' ? this.ink[2] : who === 'p' ? this.ink[2] : this.ink[1];
-    return this.letters.say(text, mouth, at, this.room.x * (wide ? 1.5 : 1.8), wide ? 0.85 : 1.15, colour, wide ? 2 : 3);
+    const at = this.at(0.5, wide ? 0.355 : 0.385, -0.9);
+    this.letters.say(NAMES[who][english ? 1 : 0], text, at, this.room.x * (wide ? 1.3 : 1.84), wide ? 0.5 : 0.98, VOICE[who], wide ? 1 : 2);
+    if (who === 'toad') this.toad.speak(seconds * 0.7);
+    else if (who === 'king') this.king.speak(seconds * 0.7);
+    else if (who === 'trout') this.motion.press(0.03, 0, 0.16);
   }
-  /** Letters left standing until the first slap. */
-  hush(blast = false) {
-    this.letters.hush(blast ? this.motion.place : undefined);
+  hush() {
+    this.letters.hush();
   }
-  noise(text: string, x: number, y: number) {
-    if (!this.calm) this.letters.shout(text, this.under(x, y), this.ink[0], 0.62);
+  get talking() {
+    return this.letters.talking;
   }
 
   // ---- Touch ---------------------------------------------------------------------------------------------------------
@@ -490,56 +470,46 @@ export class Stage {
 
   /** What else is under a finger. */
   thing(x: number, y: number): Thing | null {
-    const near = (p: Vector3, up: number, size: number) => {
+    const near = (p: Vector3, size: number) => {
       const v = this.v.copy(p);
-      v.y += up;
       const far = v.distanceTo(this.camera.position);
       v.project(this.camera);
       const unit = (this.height / 2) * (this.camera.projectionMatrix.elements[5]! / far);
       return Math.hypot((v.x * 0.5 + 0.5) * this.width - x, (0.5 - v.y * 0.5) * this.height - y) < size * unit;
     };
-    const toad = this.toad.group.position;
-    if (near(toad, 1.45, 0.62)) return 'toad';
-    if (near(toad, 0.45, 0.75)) return 'radio';
-    for (const old of this.folk) if (old.group.visible && near(old.group.position, 1.9, 1.1)) return 'old';
-    if (near(this.here.local.group.position, 1.9, 1.3)) return 'local';
-    return y < this.height * 0.27 && Math.abs(x - this.width / 2) < this.width * (this.width > this.height ? 0.25 : 0.5) ? 'count' : null;
+    const size = this.toad.group.scale.x;
+    if (near(this.toad.light, 0.62 * size)) return 'lantern';
+    if (near(this.w.copy(this.toad.group.position).setY(FLOOR + 0.9 * size), 1.15 * size)) return 'toad';
+    return near(this.sky.disc.position, this.sky.disc.scale.x * 1.15) ? 'count' : null;
   }
   poke(thing: Thing) {
-    if (thing === 'toad') this.toad.slap();
-    else if (thing === 'radio') this.toad.tune();
-    else if (thing === 'local') this.here.local.jump(6);
-    else if (thing === 'old') for (const old of this.folk) old.jump(between(4, 7));
+    if (thing === 'toad') this.toad.poke();
+    else if (thing === 'lantern') this.toad.touch();
   }
 
   /** A finger lands on the trout. */
   tap(spot: Spot, x: number, y: number, power = 1) {
     this.motion.release(this.motion.press(spot.s, spot.h, power));
-    const calm = this.motion.calm;
+    const calm = this.calm;
     const p = this.under(x, y);
     // Water jumps off the wet back over the finger, and a fine spray bursts from under it.
     const o = this.motion.outline(this.line)[Math.min(27, Math.round((spot.s / 1.115) * 28))]!;
-    const n = calm ? 2 : Math.round(between(5, 9) * power);
+    const n = calm ? 2 : Math.round(between(4, 8) * power);
     for (let i = 0; i < n; i++) {
       const from = spot.h > -0.35 ? o.back : p;
       const lean = between(-1, 1);
-      const fast = between(3.2, 7.6) * (0.7 + 0.3 * power);
-      this.drops.add(from.x + lean * 0.35, from.y, from.z + between(0, 0.3), lean * fast * 0.62, fast * (1 - 0.35 * Math.abs(lean)), between(-0.6, 2.2), i < 3 ? between(0.05, 0.085) : between(0.02, 0.045));
+      const fast = between(3.2, 7) * (0.7 + 0.3 * power);
+      this.drops.add(from.x + lean * 0.35, from.y, from.z + between(0, 0.3), lean * fast * 0.62, fast * (1 - 0.35 * Math.abs(lean)), between(-0.6, 2.2), i < 3 ? between(0.045, 0.075) : between(0.02, 0.04));
     }
     for (let i = 0; i < n; i++) {
       const a = between(0, Math.PI * 2);
-      const fast = between(3.5, 8);
-      this.drops.add(p.x + Math.cos(a) * 0.2, p.y + Math.sin(a) * 0.2, p.z + 0.1, Math.cos(a) * fast, Math.sin(a) * fast + 1.5, between(0.5, 3), between(0.012, 0.028));
+      const fast = between(3, 7);
+      this.drops.add(p.x + Math.cos(a) * 0.2, p.y + Math.sin(a) * 0.2, p.z + 0.1, Math.cos(a) * fast, Math.sin(a) * fast + 1.5, between(0.5, 3), between(0.012, 0.026));
     }
-    this.beat = 1;
+    this.sky.beat(0.16);
     if (calm) return;
-    // The whole street feels it.
-    ring(p.x, 0, 0.13 * power);
-    this.letters.nudge();
-    this.sway[0]!.kick(-0.05 * clamp(p.x / 3, -1, 1), 0.1);
-    this.sway[2]!.kick(0.16 * power, 0.1);
-    for (const old of this.folk) if (Math.random() < 0.3) old.jump(between(1.5, 3.5));
-    if (Math.random() < 0.3) this.here.local.jump(between(1.5, 3.5));
+    this.water.disturb(p.x, 0.2, 0.45, 0.07 * power);
+    this.sway[1]!.kick(0.09 * power, 0.1);
   }
 
   grab(spot: Spot, x: number, y: number) {
@@ -554,12 +524,12 @@ export class Stage {
   letGo(vx: number, vy: number) {
     const unit = this.view.unit;
     this.motion.letGo(vx / unit, -vy / unit);
-    if (!this.motion.calm && Math.hypot(vx, vy) > 5 * unit) for (let i = 0; i < 9; i++) this.shed(between(1, 5));
+    if (!this.calm && Math.hypot(vx, vy) > 5 * unit) for (let i = 0; i < 9; i++) this.shed(between(1, 5));
   }
 
-  /** It cannot be touched while it is under the ground. */
+  /** It cannot be touched while it is under water. */
   get submerged() {
-    return this.motion.place.y < FLOOR - 0.35;
+    return this.diving || this.motion.place.y < FLOOR - 0.35;
   }
 
   /** Where on the screen a place of the trout is. */
@@ -578,8 +548,9 @@ export class Stage {
     const far = Math.max(least / unit, (high - low) * 0.4);
     let best = { x: home.x, y: home.y, away: -1 };
     for (let i = 0; i < 12; i++) {
+      // Told to go far, it may go a little higher and lower than it usually floats.
       const x = HOME * Math.sign(this.motion.facing) + between(-wide, wide);
-      const y = between(low, high);
+      const y = between(least ? low - 0.4 : low, least ? high + 0.9 : high);
       const away = Math.hypot(x - home.x, y - home.y);
       if (away > best.away) best = { x, y, away };
       if (away >= far) break;
@@ -590,7 +561,7 @@ export class Stage {
     home.set(best.x, best.y, 0);
   }
 
-  /** Into the ground here, out of it somewhere else. */
+  /** Into the water here, out of it somewhere else. */
   dive() {
     this.motion.perform('dive', true);
     this.onceUnder = () => {
@@ -600,16 +571,16 @@ export class Stage {
   }
   private onceUnder: (() => void) | null = null;
 
-  /** A touch on the ground beside it. */
+  /** A touch on the water beside it. */
   ripple(x: number, y: number) {
     const p = this.onFloor(x, y);
-    if (p && p.z > -40) ring(p.x, p.z, 0.22);
+    if (p && p.z > -40) this.water.disturb(p.x, p.z, 0.25, 0.12);
   }
 
   perform(name: Trick) {
-    if (this.motion.calm) return;
+    if (this.calm) return;
     this.motion.perform(name);
-    for (let i = 0; i < 26; i++) this.shed(between(2, 5.5));
+    for (let i = 0; i < 18; i++) this.shed(between(2, 5.5));
   }
 
   /** Water flung off the whole body. */
@@ -617,19 +588,19 @@ export class Stage {
     const o = this.motion.outline(this.line)[Math.floor(between(1, 27))]!;
     const p = this.v.copy(o.belly).lerp(o.back, Math.random());
     const a = between(0, Math.PI);
-    this.drops.add(p.x, p.y, p.z + 0.3, Math.cos(a) * fast * 0.8, Math.sin(a) * fast, between(-1, 2), between(0.02, 0.075));
+    this.drops.add(p.x, p.y, p.z + 0.3, Math.cos(a) * fast * 0.8, Math.sin(a) * fast, between(-1, 2), between(0.02, 0.07));
   }
 
   private splash(power: number) {
     const x = this.motion.place.x;
     this.onSplash(power);
-    ring(x, 0, 0.7 * power);
-    if (this.motion.calm) return;
-    this.shake = Math.max(this.shake, 0.3 * power);
-    for (let i = 0; i < 70; i++) {
+    this.water.disturb(x, 0, 0.9, 0.34 * power);
+    if (this.calm) return;
+    this.shake = Math.max(this.shake, 0.22 * power);
+    for (let i = 0; i < 60; i++) {
       const a = between(0, Math.PI * 2);
       const out = between(0.6, 2.6);
-      this.drops.add(x + Math.cos(a) * 0.5, FLOOR + 0.05, Math.sin(a) * 0.4, Math.cos(a) * out, between(2.5, 8.2) * power, Math.sin(a) * out * 0.7, between(0.025, 0.1));
+      this.drops.add(x + Math.cos(a) * 0.5, FLOOR + 0.05, Math.sin(a) * 0.4, Math.cos(a) * out, between(2.5, 8) * power, Math.sin(a) * out * 0.7, between(0.025, 0.09));
     }
   }
 
@@ -671,56 +642,101 @@ export class Stage {
 
   private frame(dt: number) {
     const { aim } = this.view;
-    const [yaw, roll, back] = this.sway as [Spring, Spring, Spring];
+    const [yaw, back] = this.sway as [Spring, Spring];
     const calm = this.calm || !dt;
     if (!calm) {
       // Springs, in steps they can take.
       for (let i = 0, n = Math.ceil(dt * 100); i < n; i++) {
-        yaw.step(dt / n, this.lean.x * 0.035 + 0.025 * Math.sin(this.motion.time * 0.31));
-        roll.step(dt / n);
-        back.step(dt / n, 0.9 * clamp((this.goal - this.travel) / 6, 0, 1));
+        yaw.step(dt / n, this.lean.x * 0.02 + 0.018 * Math.sin(this.motion.time * 0.21));
+        back.step(dt / n);
       }
       this.shake = Math.max(0, this.shake - dt * 1.5);
     }
-    const tremble = calm ? 0 : this.shake ** 2 * 0.4;
+    const tremble = calm ? 0 : this.shake ** 2 * 0.35;
     const t = this.motion?.time ?? 0;
     const far = DISTANCE + back.x;
     const a = yaw.x;
     this.camera.position.set(Math.sin(a) * far * Math.cos(PITCH) + tremble * Math.sin(t * 71), aim + Math.sin(PITCH) * far + tremble * Math.sin(t * 83), Math.cos(a) * far * Math.cos(PITCH));
-    this.camera.up.set(Math.sin(roll.x * 0.12), 1, 0);
     this.camera.lookAt(0, aim, 0);
-    // Up into the sky, where one street becomes the other.
-    this.camera.rotateX(1.25 * ease(0, 1, this.up));
     this.camera.updateMatrixWorld();
   }
 
-  /** Looks up, and down again on the avenue; null to come back. */
-  visit(avenue: Avenue | null) {
-    this.going = avenue;
-    if (avenue) {
-      avenue.resize(this.width, this.height);
-      avenue.heaven(this.colours(this.stop)[1][0]);
-    }
+  // ---- The road where everybody has a stone ----------------------------------------------------------------------------
+
+  /** Under the water and out of it on the road; null to come back. */
+  visit(road: Road | null) {
+    if (this.diving) return;
+    this.diving = true;
+    this.hush();
+    road?.resize(this.width, this.height);
+    this.cover(0, () => {
+      this.road?.leave();
+      this.road = road;
+      const away = !!road;
+      for (const o of [this.set!, this.trout, this.letters.mesh, this.drops.mesh]) o.visible = !away;
+      this.evidence.group.visible = this.ledge.visible = this.king.group.visible = false;
+      if (road) {
+        road.enter(this.scene, this.toad);
+        this.paint(road.look);
+      } else {
+        this.paint(this.here);
+        this.water.mesh.position.z = -35;
+        this.resize(this.width, this.height);
+      }
+    }, () => (this.diving = false));
   }
   get away() {
-    return !!(this.avenue || this.going);
+    return !!this.road;
+  }
+  get busy() {
+    return this.diving;
   }
 
   // ---- Time ----------------------------------------------------------------------------------------------------------
 
   update(dt: number) {
-    if (this.going !== this.avenue || this.up > 0) {
-      const leaving = this.going !== this.avenue;
-      this.up = clamp(this.up + (leaving ? 1 : -1) * dt * (this.calm ? 1e3 : 2.6), 0, 1);
-      if (leaving && this.up === 1) this.avenue = this.going;
-    }
-    if (this.avenue) {
-      this.avenue.update(dt, ease(0, 1, this.up));
-      return;
-    }
     const { motion } = this;
     motion.update(dt);
-    rings(dt);
+    const { time } = motion;
+    air.uTime.value = this.calm ? 0 : time;
+    for (const act of [...this.acts]) {
+      act.t += dt;
+      const k = Math.min(1, act.t / act.long);
+      if (k === 1) this.acts.splice(this.acts.indexOf(act), 1);
+      act.run(k);
+    }
+    this.water.update(dt);
+    this.sky.update(dt, time);
+    this.toad.update(dt, time);
+    // The lamps: his lantern, the fire of the place, and she herself.
+    const soft = (now: number, to: number, fast: number) => now + (to - now) * (this.calm ? 1 : Math.min(1, dt * fast));
+    air.uLit.value = soft(air.uLit.value, this.lit, 2.2);
+    air.uCandles.value = soft(air.uCandles.value, this.candles, 5);
+    const flicker = this.calm ? 1 : 0.92 + 0.06 * Math.sin(time * 9) + 0.04 * Math.sin(time * 23);
+    const [lantern, fire, belly] = air.uLamp.value as [typeof air.uLamp.value[0], typeof air.uLamp.value[0], typeof air.uLamp.value[0]];
+    const [warm, hot, heart] = air.uGlow.value as [Color, Color, Color];
+    const size = this.toad.group.scale.x;
+    lantern.set(this.toad.light.x, this.toad.light.y, this.toad.light.z + 0.6 * size, 7.5 * size);
+    warm.set('#ff9c40').multiplyScalar((this.quiet ? 0.5 : 2.6) * flicker);
+    if (this.road) {
+      hot.setScalar(0);
+      heart.setScalar(0);
+      this.road.update(dt, this.toad);
+      this.water.mesh.position.z = this.road.camera.position.z - 40;
+      return;
+    }
+    const look = this.here.fire;
+    if (look) {
+      fire.set(look[1], look[2], look[3], look[4]);
+      hot.set(look[0]).multiplyScalar(2.4 * flicker * (0.08 + 0.92 * air.uCandles.value));
+    } else hot.setScalar(0);
+    const inside = this.inside.uniform.value;
+    inside.x = soft(inside.x, this.glow, 2);
+    inside.z = soft(inside.z, this.blaze, 1);
+    inside.y = time;
+    belly.set(motion.place.x, motion.place.y - 0.3, motion.place.z + 0.8, 11);
+    heart.set('#ff8a30').multiplyScalar(1.5 * inside.x * flicker);
+
     // Left alone, it still drips.
     this.drip -= dt * (1 + motion.speed * 14);
     if (this.drip < 0) {
@@ -729,65 +745,40 @@ export class Stage {
       if (o.belly.y > FLOOR) this.drops.add(o.belly.x, o.belly.y, o.belly.z, 0, 0, 0, between(0.028, 0.05));
     }
     this.drops.update(dt);
-    this.ending?.(dt);
-    this.street(dt);
-    if (this.hat.update(dt)) {
-      this.onHat();
-      this.motion.press(0.12, 1, 1.1);
-      ring(motion.place.x, 0, 0.5);
-      this.shake = 0.5;
-    }
-    // Thrown, she takes the alphabet with her.
+    this.king.update(dt, time);
+    this.evidence.update(dt, time);
+    // Thrown, she takes a few letters along. They come back.
     const { flight } = motion;
     if (flight && !this.calm) this.letters.knock(motion.place, flight);
+    this.letters.update(dt);
     const { uSweep, uHeat, uClock } = this.worn;
     if (uSweep.value < 2) uSweep.value += dt * 1.25;
     uHeat.value = motion.excite;
-    uClock.value = motion.calm ? 0 : motion.time;
+    uClock.value = this.calm ? 0 : time;
     this.trout.position.copy(motion.place);
     this.trout.quaternion.copy(motion.turn);
     this.trout.scale.copy(motion.scale);
+    motion.seat(this.crown, 0.44);
     this.frame(dt);
   }
 
   render() {
-    // A phone that had to give up pixels draws the shadows every other time as well.
-    this.odd = !this.odd;
-    this.renderer.shadowMap.autoUpdate = this.odd || this.detail === 1;
-    if (this.avenue) this.renderer.render(this.avenue.scene, this.avenue.camera);
-    else this.renderer.render(this.scene, this.camera);
-  }
-
-  /** What you see right now, to send to somebody. */
-  picture() {
-    const shown = this.avenue;
-    this.avenue = null;
-    const { up } = this;
-    this.up = 0;
-    this.frame(0);
-    this.render();
-    const copy = document.createElement('canvas');
-    copy.width = this.canvas.width;
-    copy.height = this.canvas.height;
-    copy.getContext('2d')!.drawImage(this.canvas, 0, 0);
-    this.avenue = shown;
-    this.up = up;
-    this.render();
-    return copy;
+    this.renderer.render(this.scene, (this.road?.camera ?? this.camera) as Camera);
   }
 
   private sharpen() {
     const ratio = Math.min(2, window.devicePixelRatio || 1) * this.detail;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.width, this.height, false);
+    // Still water forgives a softer picture.
+    this.water.resize(this.width * ratio * 0.45, this.height * ratio * 0.45);
   }
 
   /** How often a second it is worth drawing: always while something happens, less when nobody is there. A phone in a hand
    *  stays cool that way. */
   get tempo() {
     const { quiet, trick } = this.motion;
-    if (this.up > 0 || this.going) return 60;
-    return quiet < 5 || trick || this.worn.uSweep.value < 2 || this.act || this.front < 400 ? 60 : 30;
+    return quiet < 5 || trick || this.worn.uSweep.value < 2 || this.acts.length || this.road ? 60 : 30;
   }
 
   /**

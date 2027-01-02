@@ -1,71 +1,94 @@
-// That the way goes on for ever, and that everybody on it can be read.
+// That the story is told whole, in order, one line at a time, to everybody, wherever they come in.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { SKINS } from '../src/skins.ts';
-import { DAY, HINTS, Journey, LINES, NOISES, PEARLS, REMARKS, Script, today, TOAD, WAY, whereabouts } from '../src/story.ts';
+import { ASIDES, BEATS, DAY, EDICTS, END, FACTS, NAMES, reading, Tale, today, type Beat } from '../src/story.ts';
 
 const glyphs = JSON.parse(readFileSync(new URL('../src/world/glyphs.json', import.meta.url), 'utf8')) as Record<string, unknown>;
 const memory = () => {
   const map = new Map<string, string>();
   return { map, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k) };
 };
+/** Everything said by the time of this many slaps. */
+const listen = (tale: Tale, taps: number, signed = true) => {
+  const heard: Beat[] = [];
+  for (let beat = tale.go(taps, signed); beat; beat = tale.go(taps, signed)) heard.push(beat);
+  return heard;
+};
 
-test('every slap is somewhere, and every place leads to the next, also after the last', () => {
-  let before = whereabouts(0);
-  assert.deepEqual(before, { place: 0, round: 0, from: 0, to: WAY[1] });
-  for (let n = 1; n < 40_000; n++) {
-    const now = whereabouts(n);
-    assert.ok(now.from <= n && n < now.to, String(n));
-    if (n < before.to) assert.deepEqual(now, before);
-    else {
-      assert.equal(now.from, before.to);
-      assert.equal(now.place, (before.place + 1) % LINES.length);
-      assert.equal(now.round, before.round + (now.place ? 0 : 1));
-    }
-    before = now;
-  }
+test('the beats are in order, and two things never happen at the same slap', () => {
+  for (let i = 1; i < BEATS.length; i++) assert.ok(BEATS[i]!.at > BEATS[i - 1]!.at, `beat ${i} at ${BEATS[i]!.at}`);
+  for (const beat of BEATS) assert.equal(!!beat.line, beat.to === undefined, `at ${beat.at}`);
 });
-test('the way is kept, a hat falls once a day, and nonsense means the piazza', () => {
+test('the places follow each other, from the lake to the dawn', () => {
+  assert.deepEqual(BEATS.filter(({ to }) => to !== undefined).map(({ to }) => to), [1, 2, 3, 4, 5]);
+});
+test('each new skin comes with a line', () => {
+  for (const { at } of SKINS.slice(1)) assert.ok(BEATS.some((beat) => beat.at === at && beat.line), `skin at ${at}`);
+});
+test('whoever taps faster than they can read misses nothing', () => {
+  const tale = new Tale(memory());
+  assert.deepEqual(listen(tale, 0).map(({ at }) => at), [-3, -2, -1]);
+  const heard = listen(tale, 2e6, false);
+  assert.equal(heard.length, BEATS.length - 3);
+  assert.equal(tale.go(1e9, false), null);
+});
+test('nobody is asked to sign twice', () => {
+  const asks = (signed: boolean) => listen(new Tale(memory()), 700, signed).filter(({ unsigned }) => unsigned).length;
+  assert.deepEqual([asks(true), asks(false)], [0, 1]);
+});
+test('the story is where it was left, in the same place, with what had happened', () => {
   const store = memory();
-  const j = new Journey(store);
-  for (let i = 0; i < 70; i++) j.go();
-  assert.ok(j.visit(5));
-  assert.ok(!j.visit(5));
-  const later = new Journey(store);
-  assert.deepEqual([later.taps, later.day], [70, 5]);
-  assert.ok(!later.visit(5));
-  assert.ok(later.visit(6));
+  const tale = new Tale(store);
+  assert.ok(tale.fresh);
+  listen(tale, 516);
+  const later = new Tale(store);
+  assert.ok(!later.fresh);
+  assert.deepEqual([later.at, later.place, later.had('dark'), later.had('fire')], [516, 2, true, false]);
+  assert.deepEqual(later.go(530, true)?.line?.[0], 'Da dentro.');
   later.forget();
   assert.equal(store.map.size, 0);
-  for (const kept of ['{', 'null', '{"taps":-4}', '{"taps":"many"}', '{"taps":1.5}']) {
-    store.setItem('viaggio', kept);
-    assert.equal(new Journey(store).taps, 0, kept);
+  assert.equal(later.at, -4);
+});
+test('whoever had taps before there was a story comes in where it has got to, and can catch up', () => {
+  for (const [taps, place] of [[928, 3], [1769, 4], [2556, 4], [2780, 4], [3043, 5], [80_000, 5]] as const) {
+    const store = memory();
+    const tale = new Tale(store);
+    tale.join(taps);
+    assert.equal(tale.place, place, String(taps));
+    assert.ok(tale.at <= taps && (tale.next?.at ?? Infinity) > taps);
+    assert.ok(tale.facts.length >= 3, String(taps));
+    assert.equal(new Tale(store).at, tale.at);
+  }
+});
+test('nonsense means the beginning', () => {
+  for (const kept of ['{', 'null', '1.5', 'many', '']) {
+    const store = memory();
+    store.setItem('storia', kept);
+    assert.ok(new Tale(store).at <= 0, kept);
+  }
+});
+test('the toad knows something at every point of the story, and never what has not happened yet', () => {
+  for (const { at } of BEATS) {
+    if (at < -1) continue;
+    const tale = new Tale(memory());
+    listen(tale, at);
+    assert.ok(tale.facts.length > 0, String(at));
+    assert.ok(tale.facts.every((fact) => fact.at <= at));
+  }
+  assert.ok(FACTS.filter(({ at }) => at >= END).length > 0);
+});
+test('everything said can be cut out of the letters there are, and read in under four seconds', () => {
+  const said = [...BEATS.flatMap(({ line }) => (line ? [line] : [])), ...FACTS.map(({ line }) => line), ...EDICTS, ...Object.values(ASIDES), ...Object.values(NAMES)].flat();
+  assert.ok(said.length > 250);
+  for (const text of said) {
+    assert.ok(text.length > 0 && reading(text) < 4, `${text.length}: ${text}`);
+    for (const c of text.replace(/['‘]/g, '’')) assert.ok(c === ' ' || c in glyphs, `no ${c} for: ${text}`);
   }
 });
 test('the day changes at midnight UTC', () => {
   const midnight = Date.UTC(2027, 0, 2);
   assert.equal(today(midnight) - today(midnight - 1), 1);
   assert.equal(today(midnight + DAY - 1), today(midnight));
-});
-test('everything said can be cut out of the letters there are, and is short enough to read while tapping', () => {
-  const said = [...LINES.flat().map(([, it, en]) => [it, en]), ...REMARKS.map(([, it, en]) => [it, en]), ...Object.values(HINTS).map(([, it, en]) => [it, en]), ...PEARLS, ...TOAD, ...SKINS.slice(1).map(({ line }) => line)].flat();
-  assert.ok(said.length > 200);
-  for (const text of [...said, ...NOISES]) {
-    assert.ok(text.length > 0 && text.length <= 72, `${text.length}: ${text}`);
-    for (const c of text.toLocaleUpperCase('it').replace(/['‘“”"]/g, '’').replace('{N}', '123.456')) assert.ok(c === ' ' || c in glyphs, `no ${c} for: ${text}`);
-  }
-});
-test('each place says all it has to say, in order, to somebody who taps five times a second', () => {
-  LINES.forEach((lines, place) => {
-    const script = new Script();
-    script.enter(place);
-    const length = WAY[place + 1]! - WAY[place]!;
-    const heard = [];
-    for (let i = 0; i < length; i++) {
-      const line = script.next(i / length, length, 1, 1e6);
-      if (line && lines.includes(line)) heard.push(line);
-    }
-    assert.deepEqual(heard, lines, `place ${place}`);
-  });
 });

@@ -2,7 +2,7 @@
 // the ways a free beam bends, dents under the finger, and sends a ripple of flesh towards both ends. Fins, jaw, gill
 // covers and eyes hang on that with springs of their own. On top of it the trout swims, breathes, looks and has moods.
 // Units: the trout is LENGTH long. Its own axes: x from snout to tail, y up, z to its left. Angles in radians.
-import { Euler, Quaternion, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3, type Object3D } from 'three';
 import { profile } from './mesh';
 import { DENTS, FIN_SLOTS, FROM, LENGTH, NODES, type Rig } from './rig';
 import { FINS, SNOUT, TAIL } from './shape';
@@ -253,6 +253,20 @@ export class Motion {
     dent.spring.v = 0;
     dent.spring.kick(0.27 * give * (0.55 + 0.45 * Math.min(1, up + down)), 0.55);
     return slot;
+  }
+
+  /** Somebody knocks from the inside, this far from the snout. */
+  knock(s: number, power = 1) {
+    const at = FROM + s * LENGTH;
+    const dent = this.dents.find((d) => !d.on) ?? this.dents[0]!;
+    Object.assign(dent, { x: at, y: 0.05, side: this.facing, on: true, held: 0 });
+    dent.spring.x = 0;
+    dent.spring.v = 0;
+    dent.spring.kick(-0.4 * power, 0.55);
+    this.sideways[0]!.kick(0.1 * power);
+    this.squash.kick(-0.05 * power);
+    this.bulge.kick(0.05 * power);
+    this.quiet = Math.max(0, this.quiet - 1);
   }
 
   release(slot: number) {
@@ -671,6 +685,14 @@ export class Motion {
       f.fold.step(dt, fold);
     });
     this.newborn = false;
+  }
+
+  /** Puts something on top of the head, this far above the middle of it. Within the trout's own axes. */
+  seat(hat: Object3D, up: number) {
+    const k = 5;
+    hat.quaternion.copy(this.turns[k]!);
+    hat.position.set(0, up, 0).applyQuaternion(hat.quaternion).add(this.nodes[k]!);
+    hat.rotateZ(0.24);
   }
 
   private write() {
